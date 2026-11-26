@@ -40,12 +40,12 @@
         <!-- Footer -->
         <div class="sidebar-bottom">
             <!-- Theme Toggle -->
-            <div class="theme-toggle" @click="toggleTheme()" title="Cambiar tema">
-                <span class="theme-toggle-icon" x-text="theme === 'dark' ? '☀️' : '🌙'"></span>
+            <div class="theme-toggle" @click="toggleTheme()" :title="theme === 'dark' ? 'Cambiar a Modo Día (Colores Normales)' : 'Cambiar a Modo Oscuro'">
+                <span class="theme-toggle-icon" x-text="theme === 'dark' ? '🌙' : '☀️'"></span>
                 <div class="theme-toggle-track" :class="{ active: theme === 'dark' }">
                     <div class="theme-toggle-thumb"></div>
                 </div>
-                <span class="toggle-label" style="flex:1;">Modo Oscuro</span>
+                <span class="toggle-label" style="flex:1;" x-text="theme === 'dark' ? 'Modo Oscuro' : 'Modo Día'">Modo Día</span>
             </div>
 
             <?php if ($user_name): ?>

@@ -1,22 +1,13 @@
 <div class="container-fluid p-0 min-vh-100 d-flex align-items-center justify-content-center" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
     <div class="card shadow-lg" style="max-width: 800px; width: 95%; border: 0; border-radius: 24px; overflow: hidden;">
         <div class="row g-0">
-            <!-- Left: Image -->
-            <div class="col-md-5 d-none d-md-flex align-items-center justify-content-center position-relative overflow-hidden"
-                 style="background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); min-height: 420px;">
-                <!-- Soft colored glows matching the logo -->
-                <div class="position-absolute top-0 start-0 end-0 bottom-0"
-                     style="background: radial-gradient(circle at 25% 25%, rgba(239, 68, 68, 0.15) 0%, transparent 50%),
-                            radial-gradient(circle at 75% 20%, rgba(59, 130, 246, 0.12) 0%, transparent 40%),
-                            radial-gradient(circle at 20% 80%, rgba(250, 204, 21, 0.12) 0%, transparent 45%),
-                            radial-gradient(circle at 80% 85%, rgba(132, 204, 22, 0.12) 0%, transparent 40%);"
-                ></div>
-                <!-- Logo centered with padding -->
-                <div class="position-relative p-4">
-                    <img src="<?= e(base_url('/assets/img/info1.png')) ?>" alt="EduNote"
+            <!-- Left: Image / Branding -->
+            <div class="col-md-5 d-none d-md-flex flex-column align-items-center justify-content-center p-4 position-relative"
+                 style="background: #ffffff; border-right: 1px solid rgba(0, 0, 0, 0.06); min-height: 420px;">
+                <div class="text-center p-4">
+                    <img src="<?= e(base_url('/assets/img/info1.png?v=' . (file_exists(BASE_PATH . '/public/assets/img/info1.png') ? filemtime(BASE_PATH . '/public/assets/img/info1.png') : '3.0'))) ?>" alt="EduFile"
                          class="img-fluid"
-                         style="max-height: 200px; max-width: 100%; object-fit: contain;
-                                filter: drop-shadow(0 8px 24px rgba(0,0,0,0.1));">
+                         style="max-height: 220px; max-width: 100%; object-fit: contain; mix-blend-mode: multiply;">
                 </div>
             </div>
 

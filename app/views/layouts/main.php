@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($title ?? config('name')) ?></title>
     <link rel="stylesheet" href="<?= e(base_url('/assets/css/bootstrap.min.css')) ?>">
-    <link rel="stylesheet" href="<?= e(base_url('/assets/css/app.css')) ?>">
+    <link rel="stylesheet" href="<?= e(base_url('/assets/css/app.css?v=' . (defined('BASE_PATH') && file_exists(BASE_PATH . '/public/assets/css/app.css') ? filemtime(BASE_PATH . '/public/assets/css/app.css') : '2.1'))) ?>">
     <script>
     (function() {
         const key = 'edunote-theme';
         const stored = localStorage.getItem(key);
-        const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        const theme = stored || (systemDark ? 'dark' : 'light');
+        // Por defecto modo normal/de día ('light')
+        const theme = stored || 'light';
         document.documentElement.setAttribute('data-bs-theme', theme);
     })();
     </script>
@@ -53,6 +53,43 @@
 
     <script src="<?= e(base_url('/assets/js/bootstrap.bundle.min.js')) ?>"></script>
     <script>
+    function syncGlobalThemeButtons(theme) {
+        document.querySelectorAll('.app-theme-toggle-btn').forEach(function(btn) {
+            var icon = btn.querySelector('.theme-icon');
+            var label = btn.querySelector('.theme-label');
+            if (theme === 'dark') {
+                if (icon) icon.textContent = '🌙';
+                if (label) label.textContent = 'Modo Oscuro';
+                btn.setAttribute('title', 'Cambiar a Modo Día (Colores Normales)');
+            } else {
+                if (icon) icon.textContent = '☀️';
+                if (label) label.textContent = 'Modo Día';
+                btn.setAttribute('title', 'Cambiar a Modo Oscuro');
+            }
+        });
+    }
+
+    function toggleAppTheme() {
+        var themeKey = 'edunote-theme';
+        var current = document.documentElement.getAttribute('data-bs-theme') || 'light';
+        var next = current === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-bs-theme', next);
+        localStorage.setItem(themeKey, next);
+
+        var alpineScope = document.querySelector('.sidebar-scope');
+        if (alpineScope && window.Alpine) {
+            try {
+                var alpineData = Alpine.$data(alpineScope);
+                if (alpineData) alpineData.theme = next;
+            } catch (e) {}
+        }
+
+        if (typeof updateTabColors === 'function') {
+            updateTabColors();
+        }
+        syncGlobalThemeButtons(next);
+    }
+
     function sidebarScope() {
         const themeKey = 'edunote-theme';
         const sidebarKey = 'edunote-sidebar';
@@ -68,12 +105,17 @@
                 } else {
                     document.documentElement.classList.remove('sidebar-collapsed');
                 }
+                syncGlobalThemeButtons(this.theme);
             },
 
             toggleTheme() {
                 this.theme = this.theme === 'dark' ? 'light' : 'dark';
                 document.documentElement.setAttribute('data-bs-theme', this.theme);
                 localStorage.setItem(themeKey, this.theme);
+                if (typeof updateTabColors === 'function') {
+                    updateTabColors();
+                }
+                syncGlobalThemeButtons(this.theme);
             },
 
             toggle() {
@@ -86,6 +128,32 @@
     </script>
     <script defer src="<?= e(base_url('/assets/js/alpine.min.js')) ?>"></script>
     <script>
+    // Dynamic tab colors based on gradient and theme
+    var tabs = document.querySelectorAll('.card-header .nav-pills .nav-link[data-default-bg], .report-tabs-nav .nav-link[data-default-bg]');
+    function updateTabColors() {
+        var isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+        tabs = document.querySelectorAll('.card-header .nav-pills .nav-link[data-default-bg], .report-tabs-nav .nav-link[data-default-bg]');
+        tabs.forEach(function(t) {
+            var gradient = t.getAttribute('data-default-bg');
+            if (t.classList.contains('active')) {
+                if (gradient) {
+                    t.style.setProperty('background', gradient, 'important');
+                    t.style.setProperty('color', '#ffffff', 'important');
+                    t.style.boxShadow = '0 6px 20px rgba(0,0,0,0.15)';
+                } else {
+                    t.style.setProperty('background', '#2563eb', 'important');
+                    t.style.setProperty('color', '#ffffff', 'important');
+                }
+            } else {
+                var inactiveBg = isDark ? '#1e293b' : '#ffffff';
+                var inactiveColor = isDark ? '#cbd5e1' : '#334155';
+                t.style.setProperty('background', inactiveBg, 'important');
+                t.style.setProperty('color', inactiveColor, 'important');
+                t.style.boxShadow = '0 1px 2px rgba(0,0,0,0.04)';
+            }
+        });
+    }
+
     // Sidebar accordion (vanilla, lightweight)
     document.addEventListener('DOMContentLoaded', function() {
         var titles = document.querySelectorAll('#sidebarMenu .sidebar-section-title[data-accordion="toggle"]');
@@ -110,26 +178,20 @@
             });
         });
 
-        // Dynamic tab colors based on gradient
-        var tabs = document.querySelectorAll('.card-header .nav-pills .nav-link[data-default-bg]');
-        function updateTabColors() {
-            tabs.forEach(function(t) {
-                var gradient = t.getAttribute('data-default-bg');
-                if (t.classList.contains('active')) {
-                    t.style.background = gradient;
-                    t.style.color = '#fff';
-                    t.style.boxShadow = '0 6px 20px rgba(0,0,0,0.15)';
-                } else {
-                    t.style.background = '#fff';
-                    t.style.color = '#475569';
-                    t.style.boxShadow = '0 1px 2px rgba(0,0,0,0.04)';
-                }
-            });
-        }
+        tabs = document.querySelectorAll('.card-header .nav-pills .nav-link[data-default-bg]');
         tabs.forEach(function(tab) {
             tab.addEventListener('shown.bs.tab', updateTabColors);
         });
         updateTabColors();
+        syncGlobalThemeButtons(document.documentElement.getAttribute('data-bs-theme') || 'light');
+
+        // Inicializar tooltips de Bootstrap
+        if (typeof bootstrap !== 'undefined' && bootstrap.Tooltip) {
+            var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+            tooltipTriggerList.forEach(function (el) {
+                new bootstrap.Tooltip(el, { container: 'body' });
+            });
+        }
     });
     </script>
 </body>

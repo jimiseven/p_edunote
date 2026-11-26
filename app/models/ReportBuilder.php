@@ -16,7 +16,8 @@ class ReportBuilder
         'apellido_materno' => 'Apellido Materno',
         'nombre_completo' => 'Nombre Completo',
         'genero' => 'Género',
-        'ci' => 'Carnet de Identidad',
+        'ci' => 'Carnet de Identidad (CI)',
+        'certificado_nacimiento' => 'Certificado de Nacimiento',
         'fecha_nacimiento' => 'Fecha de Nacimiento',
         'edad' => 'Edad',
         'pais' => 'País',
@@ -24,9 +25,15 @@ class ReportBuilder
         'nivel' => 'Nivel',
         'grado' => 'Curso',
         'paralelo' => 'Paralelo',
-        'tiene_dificultad' => 'Tiene Dificultad',
-        'tipo_dificultad' => 'Tipo de Dificultad',
+        // Cultural
+        'cultura' => 'Pertenencia Cultural',
+        'idioma' => 'Idioma',
+        // Salud
+        'tiene_seguro' => 'Seguro de Salud',
+        'tiene_dificultad' => 'Tiene Dificultad/Discapacidad',
+        'tipo_dificultad' => 'Detalle de Dificultades/Discapacidades',
         // Academic columns
+        'puesto_ranking' => 'Puesto / Lugar (Ranking)',
         'promedio_t1' => 'Promedio Trimestre 1',
         'promedio_t2' => 'Promedio Trimestre 2',
         'promedio_t3' => 'Promedio Trimestre 3',
@@ -39,38 +46,129 @@ class ReportBuilder
     ];
 
     private static array $filterableFields = [
+        // Académico
         'nivel' => ['type' => 'multi', 'label' => 'Nivel', 'options' => ['Inicial', 'Primaria', 'Secundaria']],
         'grado' => ['type' => 'multi', 'label' => 'Curso/Grado', 'options' => []],
         'paralelo' => ['type' => 'multi', 'label' => 'Paralelo', 'options' => []],
+        // Demográfico
         'genero' => ['type' => 'select', 'label' => 'Género', 'options' => ['Masculino', 'Femenino']],
         'edad_min' => ['type' => 'number', 'label' => 'Edad Mínima'],
         'edad_max' => ['type' => 'number', 'label' => 'Edad Máxima'],
         'pais' => ['type' => 'text', 'label' => 'País'],
-        'con_ci' => ['type' => 'select', 'label' => 'Carnet Identidad', 'options' => ['todos' => 'Todos', 'con' => 'Con carnet', 'sin' => 'Sin carnet']],
-        'con_rude' => ['type' => 'select', 'label' => 'RUDE', 'options' => ['todos' => 'Todos', 'con' => 'Con RUDE', 'sin' => 'Sin RUDE']],
-        'tiene_dificultad' => ['type' => 'select', 'label' => 'Dificultades', 'options' => ['todos' => 'Todos', '1' => 'Con dificultades', '0' => 'Sin dificultades']],
-        // Academic filters
-        'trimestre' => ['type' => 'select', 'label' => 'Trimestre', 'options' => [
+        // Cultural
+        'cultura' => ['type' => 'select', 'label' => 'Pertenencia Cultural', 'options' => []],
+        'idioma' => ['type' => 'select', 'label' => 'Idioma', 'options' => []],
+        // Salud
+        'discapacidad' => ['type' => 'select', 'label' => 'Discapacidad', 'options' => [
             'todos' => 'Todos',
-            '1' => 'Primer Trimestre',
-            '2' => 'Segundo Trimestre',
-            '3' => 'Tercer Trimestre',
+            'con' => 'Con alguna discapacidad',
+            'sin' => 'Sin discapacidad',
+            'auditiva' => 'Auditiva',
+            'visual' => 'Visual',
+            'intelectual' => 'Intelectual',
+            'fisico_motora' => 'Físico motora',
+            'psiquica_mental' => 'Psíquica mental',
+            'autista' => 'Autista',
+        ]],
+        'dificultad_aprendizaje' => ['type' => 'select', 'label' => 'Dificultad de Aprendizaje', 'options' => [
+            'todos' => 'Todos',
+            '1' => 'Con dificultades registradas',
+            '0' => 'Sin dificultades',
+        ]],
+        'seguro_salud' => ['type' => 'select', 'label' => 'Seguro de Salud', 'options' => [
+            'todos' => 'Todos',
+            '1' => 'Con seguro de salud',
+            '0' => 'Sin seguro de salud',
+        ]],
+        // Documentación
+        'con_ci' => ['type' => 'select', 'label' => 'Carnet Identidad (CI)', 'options' => [
+            'todos' => 'Todos',
+            'con' => 'Con Carnet de Identidad',
+            'sin' => 'Sin Carnet de Identidad',
+        ]],
+        'certificado_nacimiento' => ['type' => 'select', 'label' => 'Certificado de Nacimiento', 'options' => [
+            'todos' => 'Todos',
+            'con' => 'Con Certificado Registrado',
+            'sin' => 'Sin Certificado Registrado',
+        ]],
+        'con_rude' => ['type' => 'select', 'label' => 'RUDE', 'options' => ['todos' => 'Todos', 'con' => 'Con RUDE', 'sin' => 'Sin RUDE']],
+        // Academic filters
+        'modo_calificaciones' => ['type' => 'select', 'label' => 'Modalidad de Calificaciones', 'options' => [
+            'promedio' => 'Solo Promedio General (y Trimestres)',
+            'todas_materias' => 'Todas las Materias según el Curso (Cuadro Centralizador)',
+        ]],
+        'trimestre' => ['type' => 'select', 'label' => 'Trimestre', 'options' => [
+            'todos' => 'Todos (Anual)',
+            '1' => 'Primer Trimestre (T1)',
+            '2' => 'Segundo Trimestre (T2)',
+            '3' => 'Tercer Trimestre (T3)',
+        ]],
+        'estado' => ['type' => 'select', 'label' => 'Estado de Calificación', 'options' => [
+            'todos' => 'Todos (Aprobados y Reprobados)',
+            'aprobado' => 'Solo Aprobados (Promedio ≥ 51)',
+            'reprobado' => 'Solo Reprobados (Promedio < 51)',
+            'sin_reprobadas' => 'Aprobados Invictos (Todas las materias ≥ 51)',
+            'con_reprobadas' => 'Con Materias Reprobadas (Al menos una < 51)',
+            'destacado' => 'Rendimiento Destacado (Promedio ≥ 80)',
+            'critico' => 'En Riesgo Académico (Promedio < 36)',
+        ]],
+        'primeros' => ['type' => 'number', 'label' => 'Primeros Lugares (Top N)', 'default' => ''],
+        'ambito_ranking' => ['type' => 'select', 'label' => 'Ámbito del Ranking', 'options' => [
+            'por_curso' => 'Por cada Curso / Paralelo',
+            'general' => 'General (Todo el Colegio / Nivel)',
         ]],
         'nota_minima' => ['type' => 'number', 'label' => 'Nota Mínima Aprobación', 'default' => 51],
         'estado_academico' => ['type' => 'select', 'label' => 'Estado Académico', 'options' => [
             'todos' => 'Todos',
-            'aprobado' => 'Aprobados',
-            'reprobado' => 'Reprobados',
-            'critico' => 'Más críticos (nota < 36)',
+            'aprobado' => 'Solo Aprobados (Promedio ≥ 51)',
+            'reprobado' => 'Solo Reprobados (Promedio < 51)',
+            'sin_reprobadas' => 'Aprobados Invictos (Todas las materias ≥ 51)',
+            'con_reprobadas' => 'Con Materias Reprobadas (Al menos una < 51)',
+            'critico' => 'En Riesgo Académico (nota < 36)',
             'destacado' => 'Destacados (nota >= 80)',
         ]],
-        'materia_especifica' => ['type' => 'select', 'label' => 'Materia Específica', 'options' => []], // dynamic
+        'materia_especifica' => ['type' => 'select', 'label' => 'Materia Específica', 'options' => []],
         'filtro_materias' => ['type' => 'select', 'label' => 'Detalle de Materias', 'options' => [
             'todas' => 'Todas',
             'aprobadas' => 'Solo aprobadas',
             'reprobadas' => 'Solo reprobadas',
         ]],
     ];
+
+    public static function getMateriasPorCursos(array $filters = []): array
+    {
+        $conn = Database::connection();
+        $sql = "SELECT DISTINCT m.id_materia, m.nombre, m.abreviatura
+                FROM materias m
+                INNER JOIN curso_materia cm ON cm.id_materia = m.id_materia AND cm.estado = 1
+                INNER JOIN cursos c ON c.id_curso = cm.id_curso AND c.estado = 1
+                WHERE m.estado = 1";
+        $params = [];
+
+        if (!empty($filters['nivel']) && $filters['nivel'] !== 'todos') {
+            $niveles = (array)$filters['nivel'];
+            $ph = implode(',', array_fill(0, count($niveles), '?'));
+            $sql .= " AND c.nivel IN ($ph)";
+            $params = array_merge($params, $niveles);
+        }
+        if (!empty($filters['grado']) && $filters['grado'] !== 'todos') {
+            $grados = (array)$filters['grado'];
+            $ph = implode(',', array_fill(0, count($grados), '?'));
+            $sql .= " AND c.grado IN ($ph)";
+            $params = array_merge($params, $grados);
+        }
+        if (!empty($filters['paralelo']) && $filters['paralelo'] !== 'todos') {
+            $paralelos = (array)$filters['paralelo'];
+            $ph = implode(',', array_fill(0, count($paralelos), '?'));
+            $sql .= " AND c.paralelo IN ($ph)";
+            $params = array_merge($params, $paralelos);
+        }
+
+        $sql .= " ORDER BY m.nombre ASC";
+        $stmt = $conn->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll();
+    }
 
     public static function getColumnAliases(): array
     {
@@ -85,6 +183,14 @@ class ReportBuilder
         $conn = Database::connection();
         $fields['grado']['options'] = $conn->query("SELECT DISTINCT grado FROM cursos WHERE estado = 1 ORDER BY grado")->fetchAll(\PDO::FETCH_COLUMN);
         $fields['paralelo']['options'] = $conn->query("SELECT DISTINCT paralelo FROM cursos WHERE estado = 1 ORDER BY paralelo")->fetchAll(\PDO::FETCH_COLUMN);
+        
+        // Culturas e Idiomas
+        $culturasDb = $conn->query("SELECT DISTINCT cultura FROM estudiante_idioma_cultura WHERE cultura IS NOT NULL AND TRIM(cultura) != '' ORDER BY cultura")->fetchAll(\PDO::FETCH_COLUMN);
+        $fields['cultura']['options'] = !empty($culturasDb) ? $culturasDb : ['Mestizo', 'Quechua', 'Aymara', 'Afroboliviano', 'Guaraní', 'Otro'];
+
+        $idiomasDb = $conn->query("SELECT DISTINCT idioma FROM estudiante_idioma_cultura WHERE idioma IS NOT NULL AND TRIM(idioma) != '' ORDER BY idioma")->fetchAll(\PDO::FETCH_COLUMN);
+        $fields['idioma']['options'] = !empty($idiomasDb) ? $idiomasDb : ['Castellano', 'Quechua', 'Aymara', 'Guaraní', 'Inglés', 'Otro'];
+
         $fields['materia_especifica']['options'] = $conn->query("SELECT id_materia, nombre FROM materias WHERE estado = 1 ORDER BY nombre")->fetchAll(\PDO::FETCH_KEY_PAIR);
         // Convert to string keys for form
         $strOptions = [];
@@ -200,6 +306,18 @@ class ReportBuilder
                     case 'nivel': $selects[] = "c.nivel"; $joins['cursos'] = true; $groupBy['c'] = true; break;
                     case 'grado': $selects[] = "c.grado"; $joins['cursos'] = true; $groupBy['c'] = true; break;
                     case 'paralelo': $selects[] = "c.paralelo"; $joins['cursos'] = true; $groupBy['c'] = true; break;
+                    case 'cultura':
+                        $selects[] = "COALESCE(eic.cultura, 'No registrado') AS cultura";
+                        $joins['cultura_idioma'] = true; break;
+                    case 'idioma':
+                        $selects[] = "COALESCE(eic.idioma, 'No registrado') AS idioma";
+                        $joins['cultura_idioma'] = true; break;
+                    case 'tiene_seguro':
+                        $selects[] = "CASE WHEN esal.tiene_seguro = 1 THEN 'Con Seguro' ELSE 'Sin Seguro' END AS tiene_seguro";
+                        $joins['salud'] = true; break;
+                    case 'certificado_nacimiento':
+                        $selects[] = "CASE WHEN e.fecha_nacimiento IS NOT NULL AND e.fecha_nacimiento != '0000-00-00' THEN 'Con Certificado' ELSE 'Sin Certificado' END AS certificado_nacimiento";
+                        break;
                     case 'tiene_dificultad':
                         $selects[] = "COALESCE(ed.tiene_dificultad, 0) AS tiene_dificultad";
                         $joins['dificultades'] = true; break;
@@ -214,6 +332,12 @@ class ReportBuilder
                         ) AS tipo_dificultad";
                         $joins['dificultades'] = true; break;
                     // Academic columns
+                    case 'puesto_ranking':
+                        $trimCol = ($trimestre !== 'todos' && $trimestre !== '') ? "CASE WHEN c_trim.id_trimestre = " . (int)$trimestre . " THEN c_trim.nota END" : "c_trim.nota";
+                        $ambito = $filters['ambito_ranking'] ?? 'por_curso';
+                        $partition = ($ambito === 'general') ? "" : "PARTITION BY c.id_curso";
+                        $selects[] = "DENSE_RANK() OVER ($partition ORDER BY ROUND(AVG($trimCol), 2) DESC, e.apellido_paterno ASC, e.apellido_materno ASC, e.nombres ASC) AS puesto_ranking";
+                        $joins['calificaciones'] = true; $joins['cursos'] = true; $groupBy['e'] = true; $groupBy['c'] = true; break;
                     case 'promedio_t1':
                         $selects[] = "ROUND(AVG(CASE WHEN c_trim.id_trimestre = 1 THEN c_trim.nota END), 2) AS promedio_t1";
                         $joins['calificaciones'] = true; $groupBy['e'] = true; break;
@@ -224,7 +348,11 @@ class ReportBuilder
                         $selects[] = "ROUND(AVG(CASE WHEN c_trim.id_trimestre = 3 THEN c_trim.nota END), 2) AS promedio_t3";
                         $joins['calificaciones'] = true; $groupBy['e'] = true; break;
                     case 'promedio_general':
-                        $selects[] = "ROUND(AVG(c_trim.nota), 2) AS promedio_general";
+                        if ($trimestre !== 'todos' && $trimestre !== '') {
+                            $selects[] = "ROUND(AVG(CASE WHEN c_trim.id_trimestre = " . (int)$trimestre . " THEN c_trim.nota END), 2) AS promedio_general";
+                        } else {
+                            $selects[] = "ROUND(AVG(c_trim.nota), 2) AS promedio_general";
+                        }
                         $joins['calificaciones'] = true; $groupBy['e'] = true; break;
                     case 'materias_aprobadas':
                         $selects[] = "COUNT(DISTINCT CASE WHEN AVG_calc.prom_materia >= $notaMinima THEN AVG_calc.id_materia END) AS materias_aprobadas";
@@ -244,8 +372,9 @@ class ReportBuilder
                         }
                         break;
                     case 'estado_final':
-                        $selects[] = "CASE WHEN MIN(prom_materia) >= $notaMinima THEN 'APROVADO' ELSE 'REPROBADO' END AS estado_final";
-                        $joins['calificaciones_prom'] = true; $groupBy['e'] = true; break;
+                        $trimCol = ($trimestre !== 'todos' && $trimestre !== '') ? "CASE WHEN c_trim.id_trimestre = " . (int)$trimestre . " THEN c_trim.nota END" : "c_trim.nota";
+                        $selects[] = "CASE WHEN ROUND(AVG($trimCol), 2) >= $notaMinima THEN 'APROBADO' ELSE 'REPROBADO' END AS estado_final";
+                        $joins['calificaciones'] = true; $groupBy['e'] = true; break;
                     case 'detalle_materias':
                         $filtroMat = $filters['filtro_materias'] ?? 'todas';
                         if ($filtroMat === 'aprobadas') {
@@ -261,6 +390,77 @@ class ReportBuilder
                         $joins['materias_det'] = true;
                         $groupBy['e'] = true; break;
                 }
+            }
+        }
+
+        $columnAliases = self::$columnAliases;
+        $modoCalificaciones = $filters['modo_calificaciones'] ?? 'promedio';
+
+        // Desglose de materias según curso
+        if ($tipoBase === 'academico') {
+            $materias = self::getMateriasPorCursos($filters);
+            $trimWhere = ($trimestre !== 'todos' && $trimestre !== '') ? " AND c_trim.id_trimestre = " . (int)$trimestre : "";
+            $materiaCols = [];
+            foreach ($materias as $mat) {
+                $matId = (int)$mat['id_materia'];
+                $colKey = 'col_mat_' . $matId;
+                $materiaCols[] = $colKey;
+                $columnAliases[$colKey] = $mat['nombre'];
+                if (in_array($colKey, $columns, true)) {
+                    $selects[] = "ROUND(AVG(CASE WHEN c_trim.id_materia = $matId$trimWhere THEN c_trim.nota END), 1) AS $colKey";
+                    $joins['calificaciones'] = true;
+                    $groupBy['e'] = true;
+                }
+            }
+
+            // Si modo_calificaciones es 'todas_materias' y el usuario no pasó columnas específicas por POST (primera carga)
+            if ($modoCalificaciones === 'todas_materias' && empty($_POST['columnas'])) {
+                foreach ($materiaCols as $mc) {
+                    $matId = (int)str_replace('col_mat_', '', $mc);
+                    if (!in_array($mc, $columns, true)) {
+                        $selects[] = "ROUND(AVG(CASE WHEN c_trim.id_materia = $matId$trimWhere THEN c_trim.nota END), 1) AS $mc";
+                    }
+                }
+                $joins['calificaciones'] = true;
+                $groupBy['e'] = true;
+
+                $newColumns = [];
+                $inserted = false;
+                foreach ($columns as $c) {
+                    if (in_array($c, ['promedio_general', 'estado_final', 'materias_aprobadas'], true) && !$inserted) {
+                        foreach ($materiaCols as $mc) {
+                            if (!in_array($mc, $newColumns, true)) $newColumns[] = $mc;
+                        }
+                        $inserted = true;
+                    }
+                    if (!in_array($c, $newColumns, true)) {
+                        $newColumns[] = $c;
+                    }
+                }
+                if (!$inserted) {
+                    foreach ($materiaCols as $mc) {
+                        if (!in_array($mc, $newColumns, true)) $newColumns[] = $mc;
+                    }
+                }
+                $columns = $newColumns;
+            }
+        }
+
+        // Auto include puesto_ranking in $selects if excelencia filter is requested, BUT keep $columns strictly as user selected
+        if (!empty($filters['primeros']) && is_numeric($filters['primeros']) && (int)$filters['primeros'] > 0) {
+            $hasRankingSelect = false;
+            foreach ($selects as $s) {
+                if (str_contains($s, 'AS puesto_ranking')) { $hasRankingSelect = true; break; }
+            }
+            if (!$hasRankingSelect) {
+                $trimCol = ($trimestre !== 'todos' && $trimestre !== '') ? "CASE WHEN c_trim.id_trimestre = " . (int)$trimestre . " THEN c_trim.nota END" : "c_trim.nota";
+                $ambito = $filters['ambito_ranking'] ?? 'por_curso';
+                $partition = ($ambito === 'general') ? "" : "PARTITION BY c.id_curso";
+                $selects[] = "DENSE_RANK() OVER ($partition ORDER BY ROUND(AVG($trimCol), 2) DESC, e.apellido_paterno ASC, e.apellido_materno ASC, e.nombres ASC) AS puesto_ranking";
+                $joins['calificaciones'] = true;
+                $joins['cursos'] = true;
+                $groupBy['e'] = true;
+                $groupBy['c'] = true;
             }
         }
 
@@ -317,22 +517,67 @@ class ReportBuilder
                         if ($valor === 'con') $where[] = "e.rude IS NOT NULL AND e.rude != ''";
                         elseif ($valor === 'sin') $where[] = "(e.rude IS NULL OR e.rude = '')";
                         break;
+                    case 'cultura':
+                        $joins['cultura_idioma'] = true;
+                        if (is_array($valor)) {
+                            $ph = implode(',', array_fill(0, count($valor), '?'));
+                            $where[] = "eic.cultura IN ($ph)";
+                            $params = array_merge($params, $valor);
+                        } else { $where[] = "eic.cultura = ?"; $params[] = $valor; }
+                        break;
+                    case 'idioma':
+                        $joins['cultura_idioma'] = true;
+                        if (is_array($valor)) {
+                            $ph = implode(',', array_fill(0, count($valor), '?'));
+                            $where[] = "eic.idioma IN ($ph)";
+                            $params = array_merge($params, $valor);
+                        } else { $where[] = "eic.idioma = ?"; $params[] = $valor; }
+                        break;
+                    case 'seguro_salud':
+                        $joins['salud'] = true;
+                        if ($valor === '1') $where[] = "esal.tiene_seguro = 1";
+                        elseif ($valor === '0') $where[] = "(esal.tiene_seguro = 0 OR esal.tiene_seguro IS NULL)";
+                        break;
+                    case 'discapacidad':
+                        $joins['dificultades'] = true;
+                        if ($valor === 'con') {
+                            $where[] = "(ed.auditiva != 'ninguna' OR ed.visual != 'ninguna' OR ed.intelectual != 'ninguna' OR ed.fisico_motora != 'ninguna' OR ed.psiquica_mental != 'ninguna' OR ed.autista != 'ninguna')";
+                        } elseif ($valor === 'sin') {
+                            $where[] = "(ed.auditiva = 'ninguna' AND ed.visual = 'ninguna' AND ed.intelectual = 'ninguna' AND ed.fisico_motora = 'ninguna' AND ed.psiquica_mental = 'ninguna' AND ed.autista = 'ninguna')";
+                        } elseif (in_array($valor, ['auditiva', 'visual', 'intelectual', 'fisico_motora', 'psiquica_mental', 'autista'], true)) {
+                            $where[] = "ed.$valor != 'ninguna'";
+                        }
+                        break;
+                    case 'dificultad_aprendizaje':
                     case 'tiene_dificultad':
                         $joins['dificultades'] = true;
                         if ($valor === '1') $where[] = "ed.tiene_dificultad = 1";
                         elseif ($valor === '0') $where[] = "(ed.tiene_dificultad = 0 OR ed.tiene_dificultad IS NULL)";
                         break;
+                    case 'certificado_nacimiento':
+                        if ($valor === 'con') $where[] = "(e.fecha_nacimiento IS NOT NULL AND e.fecha_nacimiento != '0000-00-00')";
+                        elseif ($valor === 'sin') $where[] = "(e.fecha_nacimiento IS NULL OR e.fecha_nacimiento = '0000-00-00')";
+                        break;
+                    case 'estado':
                     case 'estado_academico':
-                        if (in_array($valor, ['aprobado', 'reprobado', 'critico', 'destacado'])) {
-                            $joins['calificaciones_prom'] = true;
-                            if ($valor === 'critico') {
-                                $having[] = "MIN(AVG_calc.prom_materia) < 36";
-                            } elseif ($valor === 'destacado') {
-                                $having[] = "MIN(AVG_calc.prom_materia) >= 80";
-                            } elseif ($valor === 'aprobado') {
+                        if (in_array($valor, ['aprobado', 'reprobado', 'sin_reprobadas', 'con_reprobadas', 'critico', 'destacado'])) {
+                            $trimCol = ($trimestre !== 'todos' && $trimestre !== '') ? "CASE WHEN c_trim.id_trimestre = " . (int)$trimestre . " THEN c_trim.nota END" : "c_trim.nota";
+                            $joins['calificaciones'] = true;
+                            $groupBy['e'] = true;
+                            if ($valor === 'aprobado') {
+                                $having[] = "ROUND(AVG($trimCol), 2) >= $notaMinima";
+                            } elseif ($valor === 'reprobado') {
+                                $having[] = "ROUND(AVG($trimCol), 2) < $notaMinima";
+                            } elseif ($valor === 'sin_reprobadas') {
+                                $joins['calificaciones_prom'] = true;
                                 $having[] = "MIN(AVG_calc.prom_materia) >= $notaMinima";
-                            } else {
+                            } elseif ($valor === 'con_reprobadas') {
+                                $joins['calificaciones_prom'] = true;
                                 $having[] = "MIN(AVG_calc.prom_materia) < $notaMinima";
+                            } elseif ($valor === 'destacado') {
+                                $having[] = "ROUND(AVG($trimCol), 2) >= 80";
+                            } elseif ($valor === 'critico') {
+                                $having[] = "ROUND(AVG($trimCol), 2) < 36";
                             }
                         }
                         break;
@@ -387,6 +632,12 @@ class ReportBuilder
         if ($joins['dificultades'] ?? false) {
             $sql .= " LEFT JOIN estudiante_dificultades ed ON ed.id_estudiante = e.id_estudiante";
         }
+        if ($joins['cultura_idioma'] ?? false) {
+            $sql .= " LEFT JOIN estudiante_idioma_cultura eic ON eic.id_estudiante = e.id_estudiante";
+        }
+        if ($joins['salud'] ?? false) {
+            $sql .= " LEFT JOIN estudiante_salud esal ON esal.id_estudiante = e.id_estudiante";
+        }
         if ($joins['materias_det'] ?? false) {
             $sql .= " INNER JOIN materias m_det ON m_det.id_materia = AVG_calc.id_materia";
         }
@@ -402,20 +653,43 @@ class ReportBuilder
 
         // For academic filters that need HAVING on derived columns
         if (!empty($having)) {
-            $minPromSelect = "MIN(AVG_calc.prom_materia) AS __min_prom";
-            // Strip any trailing ORDER BY from $sql (it may not have one yet)
-            $innerBase = "SELECT " . $minPromSelect . ", " . substr($sql, 7);
+            $sql .= " HAVING " . implode(" AND ", $having);
+        }
+        $sql .= $innerOrder;
 
-            $havingSql = " HAVING " . implode(" AND ", $having);
-            $havingSql = str_replace("MIN(AVG_calc.prom_materia)", "__min_prom", $havingSql);
-
-            $innerSql = $innerBase . $havingSql . $innerOrder;
-            $sql = "SELECT t.* FROM ($innerSql) AS t";
-        } else {
-            $sql .= $innerOrder;
+        if (!empty($filters['primeros']) && is_numeric($filters['primeros']) && (int)$filters['primeros'] > 0) {
+            $outerOrder = [];
+            $ambito = $filters['ambito_ranking'] ?? 'por_curso';
+            if ($ambito !== 'general') {
+                if (in_array('grado', $columns, true)) $outerOrder[] = "r.grado";
+                if (in_array('paralelo', $columns, true)) $outerOrder[] = "r.paralelo";
+            }
+            $outerOrder[] = "r.puesto_ranking ASC";
+            if (in_array('promedio_general', $columns, true)) {
+                $outerOrder[] = "r.promedio_general DESC";
+            }
+            $sql = "SELECT r.* FROM ($sql) AS r WHERE r.puesto_ranking <= ? ORDER BY " . implode(", ", $outerOrder);
+            $params[] = (int)$filters['primeros'];
+        } elseif (in_array('puesto_ranking', $columns, true)) {
+            $outerOrder = [];
+            $ambito = $filters['ambito_ranking'] ?? 'por_curso';
+            if ($ambito !== 'general') {
+                if (in_array('grado', $columns, true)) $outerOrder[] = "r.grado";
+                if (in_array('paralelo', $columns, true)) $outerOrder[] = "r.paralelo";
+            }
+            $outerOrder[] = "r.puesto_ranking ASC";
+            if (in_array('promedio_general', $columns, true)) {
+                $outerOrder[] = "r.promedio_general DESC";
+            }
+            $sql = "SELECT r.* FROM ($sql) AS r ORDER BY " . implode(", ", $outerOrder);
         }
 
-        return ['sql' => $sql, 'params' => $params];
+        return [
+            'sql' => $sql,
+            'params' => $params,
+            'columns' => $columns,
+            'columnAliases' => $columnAliases
+        ];
     }
 
     public static function executeQuery(string $sql, array $params): array
@@ -429,13 +703,17 @@ class ReportBuilder
     {
         $conn = Database::connection();
         $userId = (int) ($_SESSION['user_id'] ?? 0);
+        $nombre = trim($nombre);
+        if ($nombre === '') {
+            $nombre = 'Reporte sin título (' . date('d/m/Y H:i') . ')';
+        }
 
         try {
             $conn->beginTransaction();
 
             if ($editId > 0) {
-                $stmt = $conn->prepare("UPDATE reportes_guardados SET nombre = ?, updated_at = NOW() WHERE id_reporte = ? AND id_usuario = ?");
-                $stmt->execute([$nombre, $editId, $userId]);
+                $stmt = $conn->prepare("UPDATE reportes_guardados SET nombre = ?, descripcion = ?, tipo_base = ?, updated_at = NOW() WHERE id_reporte = ?");
+                $stmt->execute([$nombre, $descripcion, $tipoBase, $editId]);
                 $idReporte = $editId;
 
                 $conn->prepare("DELETE FROM reportes_filtros WHERE id_reporte = ?")->execute([$editId]);
@@ -476,6 +754,40 @@ class ReportBuilder
             $conn->rollBack();
             return ['success' => false, 'error' => $e->getMessage()];
         }
+    }
+
+    public static function duplicate(int $id): ?int
+    {
+        $reporte = self::find($id);
+        if (!$reporte) return null;
+
+        $nuevoNombre = 'Copia de ' . ($reporte['nombre'] ?: 'Reporte #' . $id);
+        $filters = $reporte['filtros'] ?? [];
+        $columns = array_column($reporte['columnas'], 'campo');
+        $columnOrder = [];
+        foreach ($reporte['columnas'] as $c) {
+            $columnOrder[$c['campo']] = (int) $c['orden'];
+        }
+
+        $res = self::save($nuevoNombre, $reporte['tipo_base'] ?? 'info_estudiantil', $reporte['descripcion'] ?? '', $filters, $columns, $columnOrder, 0);
+        return $res['success'] ? (int) $res['id_reporte'] : null;
+    }
+
+    public static function getStats(): array
+    {
+        $conn = Database::connection();
+        $total = (int) $conn->query("SELECT COUNT(*) FROM reportes_guardados WHERE deleted_at IS NULL")->fetchColumn();
+        $estudiantiles = (int) $conn->query("SELECT COUNT(*) FROM reportes_guardados WHERE deleted_at IS NULL AND tipo_base = 'info_estudiantil'")->fetchColumn();
+        $academicos = $total - $estudiantiles;
+        $ultimo = $conn->query("SELECT nombre, created_at FROM reportes_guardados WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 1")->fetch();
+
+        return [
+            'total' => $total,
+            'estudiantiles' => $estudiantiles,
+            'academicos' => $academicos,
+            'ultimo_nombre' => $ultimo ? ($ultimo['nombre'] ?: 'Reporte reciente') : null,
+            'ultimo_fecha' => $ultimo ? $ultimo['created_at'] : null,
+        ];
     }
 
     public static function delete(int $id): void

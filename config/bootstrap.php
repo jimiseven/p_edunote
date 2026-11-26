@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 define('BASE_PATH', dirname(__DIR__));
+if (!defined('ROOT_PATH')) {
+    define('ROOT_PATH', BASE_PATH);
+}
 
 // Composer autoload (for dompdf)
 $composerAutoload = BASE_PATH . '/vendor/autoload.php';

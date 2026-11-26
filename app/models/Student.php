@@ -161,6 +161,179 @@ class Student
         return $student;
     }
 
+    /**
+     * Obtiene el historial académico completo de un estudiante a través de todas sus matrículas y gestiones.
+     */
+    public static function academicHistory(int $idEstudiante): array
+    {
+        $conn = Database::connection();
+
+        $sql = "SELECT m.id_matricula, m.id_curso, m.id_gestion, m.fecha_matricula, m.estado AS matricula_estado,
+                       m.observacion AS matricula_observacion,
+                       c.nivel, c.grado, c.paralelo, c.turno,
+                       g.anio, g.nombre AS gestion_nombre, g.estado AS gestion_estado
+                FROM matriculas m
+                INNER JOIN cursos c ON c.id_curso = m.id_curso
+                INNER JOIN gestiones g ON g.id_gestion = m.id_gestion
+                WHERE m.id_estudiante = ?
+                  AND m.deleted_at IS NULL
+                ORDER BY g.anio DESC, m.id_matricula DESC";
+
+        $stmt = $conn->prepare($sql);
+        $stmt->execute([$idEstudiante]);
+        $matriculas = $stmt->fetchAll();
+
+        if (empty($matriculas)) {
+            return [];
+        }
+
+        $trimStmt = $conn->prepare(
+            "SELECT id_trimestre, numero, nombre, esta_activo
+             FROM trimestres
+             WHERE id_gestion = ?
+             ORDER BY numero ASC"
+        );
+
+        $gradesStmt = $conn->prepare(
+            "SELECT c.id_materia, t.numero AS trimestre_numero, c.nota, c.comentario, c.estado
+             FROM calificaciones c
+             INNER JOIN trimestres t ON t.id_trimestre = c.id_trimestre
+             WHERE c.id_matricula = ?
+             ORDER BY c.id_materia, t.numero"
+        );
+
+        $history = [];
+        foreach ($matriculas as $mat) {
+            $idCurso = (int) $mat['id_curso'];
+            $idGestion = (int) $mat['id_gestion'];
+            $idMatricula = (int) $mat['id_matricula'];
+            $esInicial = ($mat['nivel'] === 'Inicial');
+
+            $subjects = Report::subjects($idCurso);
+
+            $trimStmt->execute([$idGestion]);
+            $trimestres = $trimStmt->fetchAll();
+
+            $gradesStmt->execute([$idMatricula]);
+            $gradeRows = $gradesStmt->fetchAll();
+
+            $gradesBySubject = [];
+            foreach ($gradeRows as $row) {
+                $idMat = (int) $row['id_materia'];
+                $numTrim = (int) $row['trimestre_numero'];
+                $gradesBySubject[$idMat][$numTrim] = [
+                    'nota' => $row['nota'] !== null ? (float) $row['nota'] : null,
+                    'comentario' => $row['comentario'],
+                    'estado' => $row['estado'],
+                ];
+            }
+
+            // Construir filas ordenadas (individuales + grupos con hijas)
+            $rows = [];
+            foreach ($subjects['individuales'] as $m) {
+                $rows[] = [
+                    'tipo' => 'materia',
+                    'id_materia' => (int) $m['id_materia'],
+                    'nombre' => $m['nombre'],
+                    'abreviatura' => $m['abreviatura'] ?? null,
+                    'es_extra' => (bool) ($m['es_extra'] ?? false),
+                    'hija' => false,
+                ];
+            }
+            foreach ($subjects['grupos'] as $g) {
+                $rows[] = [
+                    'tipo' => 'grupo',
+                    'nombre' => $g['nombre'],
+                ];
+                foreach ($g['hijas'] as $h) {
+                    $rows[] = [
+                        'tipo' => 'materia',
+                        'id_materia' => (int) $h['id_materia'],
+                        'nombre' => $h['nombre'],
+                        'abreviatura' => $h['abreviatura'] ?? null,
+                        'es_extra' => (bool) ($h['es_extra'] ?? false),
+                        'hija' => true,
+                    ];
+                }
+            }
+
+            // Calcular promedios y estadísticas
+            $sumaPromedios = 0.0;
+            $materiasEvaluadas = 0;
+            $aprobadas = 0;
+            $reprobadas = 0;
+            $totalMaterias = 0;
+            $comentariosRegistrados = 0;
+
+            foreach ($rows as &$r) {
+                if ($r['tipo'] !== 'materia') {
+                    continue;
+                }
+                $totalMaterias++;
+                $idMat = $r['id_materia'];
+                $vals = [1 => null, 2 => null, 3 => null];
+                $comments = [1 => null, 2 => null, 3 => null];
+
+                for ($t = 1; $t <= 3; $t++) {
+                    if (isset($gradesBySubject[$idMat][$t])) {
+                        $vals[$t] = $gradesBySubject[$idMat][$t]['nota'];
+                        $comments[$t] = $gradesBySubject[$idMat][$t]['comentario'];
+                        if ($esInicial && trim((string) ($comments[$t] ?? '')) !== '') {
+                            $comentariosRegistrados++;
+                        }
+                    }
+                }
+
+                $present = array_filter($vals, static fn($v) => $v !== null);
+                $avg = (!$esInicial && count($present) > 0) ? (array_sum($present) / count($present)) : null;
+
+                $r['notas'] = $vals;
+                $r['comentarios'] = $comments;
+                $r['promedio'] = $avg;
+
+                if (!$esInicial && !$r['es_extra'] && $avg !== null) {
+                    $sumaPromedios += $avg;
+                    $materiasEvaluadas++;
+                    if ($avg >= 51) {
+                        $aprobadas++;
+                    } else {
+                        $reprobadas++;
+                    }
+                }
+            }
+            unset($r);
+
+            $promedioGeneral = (!$esInicial && $materiasEvaluadas > 0)
+                ? ($sumaPromedios / $materiasEvaluadas)
+                : null;
+
+            $estadoAcademico = 'Sin calificaciones';
+            if ($esInicial) {
+                $estadoAcademico = $comentariosRegistrados > 0 ? 'Con valoraciones' : 'Sin registros';
+            } elseif ($promedioGeneral !== null) {
+                $estadoAcademico = $promedioGeneral >= 51 ? 'APROBADO' : 'REPROBADO';
+            }
+
+            $history[] = [
+                'matricula' => $mat,
+                'es_inicial' => $esInicial,
+                'trimestres' => $trimestres,
+                'rows' => $rows,
+                'resumen' => [
+                    'total_materias' => $totalMaterias,
+                    'evaluadas' => $materiasEvaluadas,
+                    'aprobadas' => $aprobadas,
+                    'reprobadas' => $reprobadas,
+                    'promedio_general' => $promedioGeneral,
+                    'comentarios_registrados' => $comentariosRegistrados,
+                    'estado_academico' => $estadoAcademico,
+                ],
+            ];
+        }
+
+        return $history;
+    }
+
     public static function update(int $id, array $data): void
     {
         $conn = Database::connection();
@@ -220,10 +393,49 @@ class Student
             }
 
             self::updateMatricula($conn, $id, (int) $data['id_curso']);
+
+            if (isset($data['dif_auditiva']) || isset($data['dif_tiene_dificultad'])) {
+                self::updateDificultades($id, $data);
+            }
+
             $conn->commit();
         } catch (\Throwable $exception) {
             $conn->rollBack();
             throw $exception;
+        }
+    }
+
+    public static function updateDificultades(int $idEstudiante, array $data): void
+    {
+        $conn = Database::connection();
+        
+        $validLevels = ['ninguna', 'leve', 'grave', 'muy_grave', 'multiple'];
+        $auditiva = in_array($data['dif_auditiva'] ?? '', $validLevels, true) ? $data['dif_auditiva'] : 'ninguna';
+        $visual = in_array($data['dif_visual'] ?? '', $validLevels, true) ? $data['dif_visual'] : 'ninguna';
+        $intelectual = in_array($data['dif_intelectual'] ?? '', $validLevels, true) ? $data['dif_intelectual'] : 'ninguna';
+        $fisicoMotora = in_array($data['dif_fisico_motora'] ?? '', $validLevels, true) ? $data['dif_fisico_motora'] : 'ninguna';
+        $psiquicaMental = in_array($data['dif_psiquica_mental'] ?? '', $validLevels, true) ? $data['dif_psiquica_mental'] : 'ninguna';
+        $autista = in_array($data['dif_autista'] ?? '', $validLevels, true) ? $data['dif_autista'] : 'ninguna';
+        
+        $hasAnyDisability = ($auditiva !== 'ninguna' || $visual !== 'ninguna' || $intelectual !== 'ninguna' || 
+                             $fisicoMotora !== 'ninguna' || $psiquicaMental !== 'ninguna' || $autista !== 'ninguna');
+        
+        $tieneDificultad = (!empty($data['dif_tiene_dificultad']) || $hasAnyDisability) ? 1 : 0;
+
+        $stmt = $conn->prepare("SELECT id_dificultad FROM estudiante_dificultades WHERE id_estudiante = ? LIMIT 1");
+        $stmt->execute([$idEstudiante]);
+        $existingId = $stmt->fetchColumn();
+
+        if ($existingId) {
+            $stmt = $conn->prepare("UPDATE estudiante_dificultades 
+                SET tiene_dificultad = ?, auditiva = ?, visual = ?, intelectual = ?, fisico_motora = ?, psiquica_mental = ?, autista = ? 
+                WHERE id_estudiante = ?");
+            $stmt->execute([$tieneDificultad, $auditiva, $visual, $intelectual, $fisicoMotora, $psiquicaMental, $autista, $idEstudiante]);
+        } else {
+            $stmt = $conn->prepare("INSERT INTO estudiante_dificultades 
+                (id_estudiante, tiene_dificultad, auditiva, visual, intelectual, fisico_motora, psiquica_mental, autista) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$idEstudiante, $tieneDificultad, $auditiva, $visual, $intelectual, $fisicoMotora, $psiquicaMental, $autista]);
         }
     }
 

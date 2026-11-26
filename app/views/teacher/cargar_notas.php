@@ -1,38 +1,102 @@
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="page-header">
     <div>
         <h1 class="main-title mb-1"><?= e($assignment['materia']) ?></h1>
-        <p class="text-muted mb-0">
-            <?= e($assignment['nivel'] . ' ' . $assignment['grado'] . '° ' . $assignment['paralelo']) ?>
-            &mdash; <?= e($assignment['gestion_nombre'] . ' ' . $assignment['anio']) ?>
+        <p class="page-subtitle">
+            Curso: <?= e($assignment['nivel'] . ' ' . $assignment['grado'] . '° ' . $assignment['paralelo']) ?>
+            &mdash; Gestión <?= e($assignment['gestion_nombre'] . ' ' . $assignment['anio']) ?>
         </p>
     </div>
-    <a href="<?= e(base_url('/docente/dashboard')) ?>" class="btn btn-outline-secondary">Volver</a>
+    <div class="d-flex align-items-center gap-2">
+        <a href="<?= e(base_url('/docente/dashboard')) ?>" class="btn btn-outline-secondary btn-sm px-3 rounded-3 d-inline-flex align-items-center gap-1">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            <span>Volver a Mis Cursos</span>
+        </a>
+    </div>
 </div>
 
 <?php if (!empty($success)): ?>
-    <div class="alert alert-success"><?= e($success) ?></div>
+    <div class="alert alert-success alert-dismissible fade show shadow-sm border-0 rounded-3 mb-4 d-flex align-items-center gap-2" role="alert">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-success flex-shrink-0"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+        <span class="flex-grow-1"><?= e($success) ?></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
 <?php endif; ?>
 
 <?php if (!empty($error)): ?>
-    <div class="alert alert-danger"><?= e($error) ?></div>
+    <div class="alert alert-danger alert-dismissible fade show shadow-sm border-0 rounded-3 mb-4 d-flex align-items-center gap-2" role="alert">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-danger flex-shrink-0"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        <span class="flex-grow-1"><?= e($error) ?></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+<?php endif; ?>
+
+<?php if (!empty($announcements)): ?>
+    <div class="mb-4 d-flex flex-column gap-2" id="teacherAnnouncementsList">
+        <?php foreach ($announcements as $anuncio): ?>
+            <?php
+            $tipoStyle = match($anuncio['tipo']) {
+                'warning' => 'background: #fffbeb; border-color: rgba(245, 158, 11, 0.35) !important; color: #b45309;',
+                'danger' => 'background: #fef2f2; border-color: rgba(239, 68, 68, 0.35) !important; color: #b91c1c;',
+                'success' => 'background: #f0fdf4; border-color: rgba(16, 185, 129, 0.35) !important; color: #15803d;',
+                default => 'background: #e0f2fe; border-color: rgba(56, 140, 255, 0.3) !important; color: #0369a1;'
+            };
+            $badgeNivel = match($anuncio['nivel_destinatario']) {
+                'Inicial' => 'badge-subtle-info',
+                'Primaria' => 'badge-subtle-primary',
+                'Secundaria' => 'badge-subtle-purple',
+                default => 'badge-subtle-secondary'
+            };
+            $annId = (int)$anuncio['id_anuncio'];
+            ?>
+            <div class="alert alert-dismissible fade show shadow-sm py-2 px-3 d-flex align-items-center justify-content-between rounded-3 border mb-0 announcement-banner"
+                 role="alert"
+                 id="announcement-banner-cn-<?= $annId ?>"
+                 style="<?= $tipoStyle ?>">
+                <div class="d-flex align-items-center gap-2 flex-grow-1 me-3">
+                    <?php if ($anuncio['nivel_destinatario'] !== 'Todos'): ?>
+                        <span class="badge <?= $badgeNivel ?> flex-shrink-0" style="font-size: 0.725rem;">
+                            Nivel <?= e($anuncio['nivel_destinatario']) ?>
+                        </span>
+                    <?php endif; ?>
+                    <span class="small fw-medium">
+                        <?= e($anuncio['contenido']) ?>
+                    </span>
+                </div>
+                <button type="button" class="btn-close position-static p-2" data-bs-dismiss="alert" aria-label="Cerrar"
+                        onclick="sessionStorage.setItem('dismissed_announcement_<?= $annId ?>', '1')"
+                        style="font-size: 0.75rem;"></button>
+            </div>
+            <script>
+            (function() {
+                if (sessionStorage.getItem('dismissed_announcement_<?= $annId ?>') === '1') {
+                    var el = document.getElementById('announcement-banner-cn-<?= $annId ?>');
+                    if (el) el.style.display = 'none';
+                }
+            })();
+            </script>
+        <?php endforeach; ?>
+    </div>
 <?php endif; ?>
 
 <?php $activeTrimestreIds = $activeTrimestreIds ?? []; ?>
 <?php $activeCount = count($activeTrimestreIds); ?>
 
 <?php if ($activeCount === 0): ?>
-    <div class="alert alert-warning">
-        No hay trimestres habilitados para carga de notas en esta gestion. Contacte con administracion o secretaria.
+    <div class="alert alert-warning border-0 shadow-sm rounded-3 d-flex align-items-center gap-2 mb-3">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-warning flex-shrink-0"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        <span>No hay trimestres habilitados para carga de notas en esta gestión. Contacte con administración o secretaría.</span>
     </div>
 <?php else: ?>
-    <div class="alert alert-info">
-        Trimestres habilitados para carga: <strong><?= e($activeCount) ?></strong>. Solo esas columnas pueden editarse.
+    <div class="alert alert-info border-0 shadow-sm rounded-3 d-flex align-items-center gap-2 mb-3">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-info flex-shrink-0"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+        <span>Trimestres habilitados para carga: <strong><?= e($activeCount) ?></strong>. Solo las columnas activas permiten edición de notas.</span>
     </div>
 <?php endif; ?>
 
 <?php if (!$esInicial): ?>
-    <button class="btn btn-success mb-3" data-bs-toggle="modal" data-bs-target="#modalExcel" <?= $activeCount > 0 ? '' : 'disabled' ?>>
-        Cargar desde Excel
+    <button class="btn btn-outline-success btn-sm px-3 rounded-3 shadow-sm d-inline-flex align-items-center gap-2 mb-3" data-bs-toggle="modal" data-bs-target="#modalExcel" <?= $activeCount > 0 ? '' : 'disabled' ?>>
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        <span>Cargar desde Plantilla Excel</span>
     </button>
 
     <div class="modal fade" id="modalExcel" tabindex="-1" aria-labelledby="modalExcelLabel" aria-hidden="true">

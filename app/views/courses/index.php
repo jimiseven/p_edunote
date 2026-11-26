@@ -1,36 +1,59 @@
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="page-header">
     <div>
-        <h1 class="main-title mb-1">Gestion de Cursos</h1>
-        <p class="text-muted mb-0">Administracion de niveles, grados, paralelos y turnos.</p>
+        <h1 class="main-title mb-1">Gestión de Cursos</h1>
+        <p class="page-subtitle">Administración de niveles, grados, paralelos y turnos escolares.</p>
     </div>
-    <a href="<?= e(base_url('/cursos/create')) ?>" class="btn btn-success">
-        <i class="feather-plus me-1"></i>Nuevo Curso
+    <a href="<?= e(base_url('/cursos/create')) ?>" class="btn-primary-gradient">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        <span>Nuevo Curso</span>
     </a>
 </div>
 
 <?php if (!empty($success)): ?>
-    <div class="alert alert-success alert-dismissible fade show"><?= e($success) ?><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+    <div class="alert alert-success alert-dismissible fade show shadow-sm border-0 rounded-3 mb-4 d-flex align-items-center gap-2" role="alert">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-success flex-shrink-0"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+        <span class="flex-grow-1"><?= e($success) ?></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
 <?php endif; ?>
 
 <?php if (!empty($error)): ?>
-    <div class="alert alert-danger alert-dismissible fade show"><?= e($error) ?><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+    <div class="alert alert-danger alert-dismissible fade show shadow-sm border-0 rounded-3 mb-4 d-flex align-items-center gap-2" role="alert">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-danger flex-shrink-0"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        <span class="flex-grow-1"><?= e($error) ?></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
 <?php endif; ?>
 
-<div class="card shadow-sm mb-3" style="border: 0; border-radius: 12px;">
-    <div class="card-body">
-        <form method="GET" action="<?= e(base_url('/cursos')) ?>" class="row g-2">
-            <div class="col-md-10">
-                <input type="text" name="search" class="form-control" placeholder="Buscar por nivel, grado, paralelo o turno" value="<?= e($search) ?>">
+<div class="search-filter-card mb-4">
+    <div class="card-body p-3">
+        <form method="GET" action="<?= e(base_url('/cursos')) ?>" class="row g-2 align-items-center">
+            <div class="col-md-8 col-lg-9">
+                <div class="input-group">
+                    <span class="input-group-text bg-transparent border-end-0 text-muted">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    </span>
+                    <input type="text" name="search" class="form-control border-start-0 ps-0" placeholder="Buscar por nivel, grado, paralelo o turno..." value="<?= e($search) ?>">
+                </div>
             </div>
-            <div class="col-md-2 d-grid">
-                <button class="btn btn-primary">Buscar</button>
+            <div class="col-md-4 col-lg-3 d-flex gap-2">
+                <button type="submit" class="btn-search-primary flex-grow-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <span>Buscar</span>
+                </button>
+                <?php if (!empty($search)): ?>
+                    <a href="<?= e(base_url('/cursos')) ?>" class="btn-search-reset" title="Limpiar búsqueda">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        <span>Limpiar</span>
+                    </a>
+                <?php endif; ?>
             </div>
         </form>
     </div>
 </div>
 
-<div class="card shadow-sm" style="border: 0; border-radius: 12px; overflow: hidden;">
-    <div class="table-scrollable-wrapper">
+<div class="card-standard overflow-hidden">
+    <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
@@ -44,30 +67,48 @@
             </thead>
             <tbody>
                 <?php if (empty($courses)): ?>
-                    <tr><td colspan="6" class="text-center py-4 text-muted">No hay cursos registrados.</td></tr>
+                    <tr>
+                        <td colspan="6" class="text-center py-5 text-muted">
+                            <div class="mb-2 fs-3">🔍</div>
+                            <div class="fw-medium">No hay cursos registrados</div>
+                            <small>Utiliza el botón superior para crear un nuevo curso.</small>
+                        </td>
+                    </tr>
                 <?php endif; ?>
 
                 <?php foreach ($courses as $course): ?>
                     <tr>
-                        <td><?= e($course['nivel']) ?></td>
-                        <td><?= e($course['grado']) ?>°</td>
-                        <td><?= e($course['paralelo']) ?></td>
-                        <td><?= e($course['turno'] ?? 'Sin turno') ?></td>
                         <td>
-                            <span class="badge bg-<?= (int) $course['estado'] === 1 ? 'success' : 'secondary' ?>">
-                                <?= (int) $course['estado'] === 1 ? 'Activo' : 'Inactivo' ?>
+                            <span class="badge badge-subtle-primary fw-semibold"><?= e($course['nivel']) ?></span>
+                        </td>
+                        <td><strong><?= e($course['grado']) ?>°</strong></td>
+                        <td><span class="badge badge-subtle-secondary font-monospace"><?= e($course['paralelo']) ?></span></td>
+                        <td><?= e(ucfirst((string)($course['turno'] ?? 'Sin turno'))) ?></td>
+                        <td>
+                            <span class="badge <?= (int)$course['estado'] === 1 ? 'badge-subtle-success' : 'badge-subtle-secondary' ?> rounded-pill">
+                                <?= (int)$course['estado'] === 1 ? 'Activo' : 'Inactivo' ?>
                             </span>
                         </td>
                         <td class="text-end">
-                            <a href="<?= e(base_url('/cursos/edit?id=' . $course['id_curso'])) ?>" class="btn btn-sm btn-info text-white">Editar</a>
-                            <form method="POST" action="<?= e(base_url('/cursos/status')) ?>" class="d-inline" onsubmit="return confirm('¿Cambiar estado del curso?')">
-                                <?= csrf_field() ?>
-                                <input type="hidden" name="id_curso" value="<?= e($course['id_curso']) ?>">
-                                <input type="hidden" name="estado" value="<?= (int) $course['estado'] === 1 ? 0 : 1 ?>">
-                                <button class="btn btn-sm btn-<?= (int) $course['estado'] === 1 ? 'warning' : 'success' ?>">
-                                    <?= (int) $course['estado'] === 1 ? 'Inactivar' : 'Activar' ?>
-                                </button>
-                            </form>
+                            <div class="action-btn-group">
+                                <a href="<?= e(base_url('/cursos/edit?id=' . $course['id_curso'])) ?>" class="btn-action-edit btn-action-icon" title="Editar curso" data-bs-toggle="tooltip">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                                </a>
+                                <form method="POST" action="<?= e(base_url('/cursos/status')) ?>" onsubmit="return confirm('¿Desea cambiar el estado de este curso?')">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="id_curso" value="<?= e($course['id_curso']) ?>">
+                                    <input type="hidden" name="estado" value="<?= (int)$course['estado'] === 1 ? 0 : 1 ?>">
+                                    <?php if ((int)$course['estado'] === 1): ?>
+                                        <button type="submit" class="btn-action-danger btn-action-icon" title="Inactivar curso" data-bs-toggle="tooltip">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
+                                        </button>
+                                    <?php else: ?>
+                                        <button type="submit" class="btn-action-success btn-action-icon" title="Activar curso" data-bs-toggle="tooltip">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                                        </button>
+                                    <?php endif; ?>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                 <?php endforeach; ?>

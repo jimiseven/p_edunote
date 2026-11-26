@@ -1,71 +1,130 @@
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="page-header">
     <div>
-        <h1 class="main-title mb-1">Gestion de Usuarios</h1>
-        <p class="text-muted mb-0">Administracion de cuentas, roles y estado de acceso.</p>
+        <h1 class="main-title mb-1">Gestión de Usuarios</h1>
+        <p class="page-subtitle">Administración de cuentas institucionales, roles y permisos de acceso.</p>
     </div>
-    <a href="<?= e(base_url('/usuarios/create')) ?>" class="btn btn-success">Nuevo Usuario</a>
+    <a href="<?= e(base_url('/usuarios/create')) ?>" class="btn-primary-gradient">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        <span>Nuevo Usuario</span>
+    </a>
 </div>
 
 <?php if (!empty($success)): ?>
-    <div class="alert alert-success"><?= e($success) ?></div>
+    <div class="alert alert-success alert-dismissible fade show shadow-sm border-0 rounded-3 mb-4 d-flex align-items-center gap-2" role="alert">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-success flex-shrink-0"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+        <span class="flex-grow-1"><?= e($success) ?></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
 <?php endif; ?>
 
 <?php if (!empty($error)): ?>
-    <div class="alert alert-danger"><?= e($error) ?></div>
+    <div class="alert alert-danger alert-dismissible fade show shadow-sm border-0 rounded-3 mb-4 d-flex align-items-center gap-2" role="alert">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-danger flex-shrink-0"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        <span class="flex-grow-1"><?= e($error) ?></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
 <?php endif; ?>
 
-<div class="card shadow-sm mb-3">
-    <div class="card-body">
-        <form method="GET" action="<?= e(base_url('/usuarios')) ?>" class="row g-2">
-            <div class="col-md-10">
-                <input type="text" name="search" class="form-control" placeholder="Buscar por usuario, nombre, apellido, CI o email" value="<?= e($search) ?>">
+<div class="search-filter-card mb-4">
+    <div class="card-body p-3">
+        <form method="GET" action="<?= e(base_url('/usuarios')) ?>" class="row g-2 align-items-center">
+            <div class="col-md-8 col-lg-9">
+                <div class="input-group">
+                    <span class="input-group-text bg-transparent border-end-0 text-muted">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    </span>
+                    <input type="text" name="search" class="form-control border-start-0 ps-0" placeholder="Buscar por usuario, nombre, apellido, CI o email..." value="<?= e($search) ?>">
+                </div>
             </div>
-            <div class="col-md-2 d-grid">
-                <button class="btn btn-primary">Buscar</button>
+            <div class="col-md-4 col-lg-3 d-flex gap-2">
+                <button type="submit" class="btn-search-primary flex-grow-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <span>Buscar</span>
+                </button>
+                <?php if (!empty($search)): ?>
+                    <a href="<?= e(base_url('/usuarios')) ?>" class="btn-search-reset" title="Limpiar búsqueda">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        <span>Limpiar</span>
+                    </a>
+                <?php endif; ?>
             </div>
         </form>
     </div>
 </div>
 
-<div class="card shadow-sm">
+<div class="card-standard overflow-hidden">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+            <thead>
                 <tr>
-                    <th>Nombre</th>
-                    <th>Usuario</th>
+                    <th>Nombre y Apellidos</th>
+                    <th>Usuario / Email</th>
                     <th>CI</th>
-                    <th>Rol</th>
+                    <th>Rol Asignado</th>
                     <th>Estado</th>
-                    <th>Ultimo login</th>
+                    <th>Último Acceso</th>
                     <th class="text-end">Acciones</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($users)): ?>
-                    <tr><td colspan="7" class="text-center py-4 text-muted">No hay usuarios registrados.</td></tr>
+                    <tr>
+                        <td colspan="7" class="text-center py-5 text-muted">
+                            <div class="mb-2 fs-3">🔍</div>
+                            <div class="fw-medium">No hay usuarios registrados</div>
+                            <small>Utiliza el botón superior para crear una nueva cuenta.</small>
+                        </td>
+                    </tr>
                 <?php endif; ?>
 
                 <?php foreach ($users as $user): ?>
                     <tr>
-                        <td><?= e(trim(($user['apellidos'] ?? '') . ', ' . ($user['nombres'] ?? ''))) ?></td>
-                        <td><?= e($user['username']) ?><br><small class="text-muted"><?= e($user['email'] ?? '') ?></small></td>
-                        <td><?= e($user['ci'] ?? '') ?></td>
-                        <td><span class="badge bg-primary"><?= e($user['rol_nombre']) ?></span></td>
                         <td>
-                            <span class="badge bg-<?= $user['estado'] === 'activo' ? 'success' : 'secondary' ?>"><?= e($user['estado']) ?></span>
+                            <strong class="text-dark-emphasis"><?= e(trim(($user['apellidos'] ?? '') . ', ' . ($user['nombres'] ?? ''))) ?></strong>
                         </td>
-                        <td><?= e($user['ultimo_login'] ?? 'Sin acceso') ?></td>
+                        <td>
+                            <div class="font-monospace fw-semibold text-primary"><?= e($user['username']) ?></div>
+                            <small class="text-muted"><?= e($user['email'] ?: 'Sin email') ?></small>
+                        </td>
+                        <td><span class="badge badge-subtle-secondary"><?= e($user['ci'] ?: 'Sin CI') ?></span></td>
+                        <td>
+                            <?php
+                            $roleClass = match($user['rol_nombre']) {
+                                'Administrador' => 'badge-subtle-danger',
+                                'Director' => 'badge-subtle-warning',
+                                'Docente' => 'badge-subtle-primary',
+                                'Secretaria' => 'badge-subtle-info',
+                                default => 'badge-subtle-secondary'
+                            };
+                            ?>
+                            <span class="badge <?= $roleClass ?>"><?= e($user['rol_nombre']) ?></span>
+                        </td>
+                        <td>
+                            <span class="badge <?= $user['estado'] === 'activo' ? 'badge-subtle-success' : 'badge-subtle-secondary' ?> rounded-pill">
+                                <?= e(ucfirst((string)$user['estado'])) ?>
+                            </span>
+                        </td>
+                        <td><small class="text-muted"><?= e($user['ultimo_login'] ?: 'Sin acceso previo') ?></small></td>
                         <td class="text-end">
-                            <a href="<?= e(base_url('/usuarios/edit?id=' . $user['id_usuario'])) ?>" class="btn btn-sm btn-info text-white">Editar</a>
-                            <form method="POST" action="<?= e(base_url('/usuarios/status')) ?>" class="d-inline" onsubmit="return confirm('¿Cambiar estado del usuario?')">
-                                <?= csrf_field() ?>
-                                <input type="hidden" name="id_usuario" value="<?= e($user['id_usuario']) ?>">
-                                <input type="hidden" name="estado" value="<?= $user['estado'] === 'activo' ? 'inactivo' : 'activo' ?>">
-                                <button class="btn btn-sm btn-<?= $user['estado'] === 'activo' ? 'warning' : 'success' ?>">
-                                    <?= $user['estado'] === 'activo' ? 'Inactivar' : 'Activar' ?>
-                                </button>
-                            </form>
+                            <div class="action-btn-group">
+                                <a href="<?= e(base_url('/usuarios/edit?id=' . $user['id_usuario'])) ?>" class="btn-action-edit btn-action-icon" title="Editar usuario" data-bs-toggle="tooltip">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                                </a>
+                                <form method="POST" action="<?= e(base_url('/usuarios/status')) ?>" onsubmit="return confirm('¿Desea cambiar el estado de este usuario?')">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="id_usuario" value="<?= e($user['id_usuario']) ?>">
+                                    <input type="hidden" name="estado" value="<?= $user['estado'] === 'activo' ? 'inactivo' : 'activo' ?>">
+                                    <?php if ($user['estado'] === 'activo'): ?>
+                                        <button type="submit" class="btn-action-danger btn-action-icon" title="Inactivar acceso" data-bs-toggle="tooltip">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
+                                        </button>
+                                    <?php else: ?>
+                                        <button type="submit" class="btn-action-success btn-action-icon" title="Activar acceso" data-bs-toggle="tooltip">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                                        </button>
+                                    <?php endif; ?>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                 <?php endforeach; ?>

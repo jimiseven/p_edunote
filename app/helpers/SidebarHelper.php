@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Helpers;
 
+use App\Models\CourseAdvisor;
+
 /**
  * SidebarHelper
  *
@@ -97,7 +99,9 @@ class SidebarHelper
                     ['url' => '/materias', 'label' => 'Materias', 'icon' => 'calendar'],
                     ['url' => '/cursos-materias', 'label' => 'Materias por Curso', 'icon' => 'layers'],
                     ['url' => '/docentes-asignaciones', 'label' => 'Asignar Docentes', 'icon' => 'users'],
+                    ['url' => '/asesores-cursos', 'label' => 'Asesores de Curso', 'icon' => 'award'],
                     ['url' => '/trimestres', 'label' => 'Trimestres', 'icon' => 'calendar'],
+                    ['url' => '/anuncios', 'label' => 'Anuncios', 'icon' => 'bell'],
                 ],
             ],
             'admin' => [
@@ -110,6 +114,12 @@ class SidebarHelper
                 'title' => 'REPORTES',
                 'links' => [
                     ['url' => '/reportes', 'label' => 'Reportes', 'icon' => 'file-text'],
+                ],
+            ],
+            'finanzas' => [
+                'title' => 'FINANZAS',
+                'links' => [
+                    ['url' => '/finanzas', 'label' => 'Cobros y Actividades', 'icon' => 'dollar-sign'],
                 ],
             ],
         ];
@@ -129,10 +139,23 @@ class SidebarHelper
                     ['url' => '/dashboard/secundaria', 'label' => 'Secundaria', 'icon' => 'layers'],
                 ],
             ],
+            'academico' => [
+                'title' => 'ACADEMICO',
+                'links' => [
+                    ['url' => '/asesores-cursos', 'label' => 'Asesores de Curso', 'icon' => 'award'],
+                    ['url' => '/anuncios', 'label' => 'Anuncios', 'icon' => 'bell'],
+                ],
+            ],
             'reportes' => [
                 'title' => 'REPORTES',
                 'links' => [
                     ['url' => '/reportes', 'label' => 'Reportes', 'icon' => 'file-text'],
+                ],
+            ],
+            'finanzas' => [
+                'title' => 'FINANZAS',
+                'links' => [
+                    ['url' => '/finanzas', 'label' => 'Cobros y Actividades', 'icon' => 'dollar-sign'],
                 ],
             ],
         ];
@@ -143,7 +166,7 @@ class SidebarHelper
      */
     private static function teacherMenu(): array
     {
-        return [
+        $menu = [
             'cursos' => [
                 'title' => 'MIS CURSOS',
                 'links' => [
@@ -151,6 +174,20 @@ class SidebarHelper
                 ],
             ],
         ];
+
+        $userId = (int) ($_SESSION['user_id'] ?? 0);
+        $advisory = $userId > 0 ? CourseAdvisor::findActiveAdvisoryForUser($userId) : null;
+        if ($advisory) {
+            $cursoBadge = $advisory['grado'] . '° ' . $advisory['paralelo'] . ' ' . $advisory['nivel'];
+            $menu['finanzas'] = [
+                'title' => 'ASESORÍA Y FINANZAS',
+                'links' => [
+                    ['url' => '/docente/finanzas', 'label' => 'Finanzas (' . $cursoBadge . ')', 'icon' => 'dollar-sign'],
+                ],
+            ];
+        }
+
+        return $menu;
     }
 
     /**
@@ -228,6 +265,9 @@ class SidebarHelper
             'book-open' => '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>',
             'info' => '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>',
             'file-text' => '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>',
+            'bell' => '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>',
+            'dollar-sign' => '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>',
+            'award' => '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>',
             'log-out' => '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>',
             default => '',
         };

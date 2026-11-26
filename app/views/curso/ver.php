@@ -1,26 +1,47 @@
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+<?php
+$backUrl = match($course['nivel'] ?? '') {
+    'Inicial' => base_url('/dashboard/inicial'),
+    'Primaria' => base_url('/dashboard/primaria'),
+    'Secundaria' => base_url('/dashboard/secundaria'),
+    default => base_url('/dashboard')
+};
+?>
+<div class="page-header flex-wrap gap-2">
     <div>
         <h1 class="main-title mb-1">Centralizador: <?= e($course['nivel'] . ' ' . $course['grado'] . '° ' . $course['paralelo']) ?></h1>
-        <p class="mb-0 text-secondary-emphasis small"><?= e($gestion['nombre'] . ' - ' . $gestion['anio']) ?></p>
+        <p class="page-subtitle">Gestión Académica <?= e($gestion['nombre'] . ' - ' . $gestion['anio']) ?></p>
     </div>
-</div>
-
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div class="d-flex flex-wrap align-items-center gap-2">
         <?php if ($prevCurso): ?>
-            <a href="<?= e(base_url('/ver-curso?curso=' . $prevCurso['id_curso'])) ?>" class="btn btn-outline-secondary btn-sm">&larr; <?= e($prevCurso['nivel'] . ' ' . $prevCurso['grado'] . '° ' . $prevCurso['paralelo']) ?></a>
-        <?php else: ?>
-            <button class="btn btn-outline-secondary btn-sm" disabled>&larr; Anterior</button>
+            <a href="<?= e(base_url('/ver-curso?curso=' . $prevCurso['id_curso'])) ?>" class="btn btn-outline-secondary btn-sm px-3 rounded-3 d-inline-flex align-items-center gap-1" title="Curso anterior">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                <span><?= e($prevCurso['grado'] . '° ' . $prevCurso['paralelo']) ?></span>
+            </a>
         <?php endif; ?>
+
         <?php if ($nextCurso): ?>
-            <a href="<?= e(base_url('/ver-curso?curso=' . $nextCurso['id_curso'])) ?>" class="btn btn-outline-secondary btn-sm ms-1"><?= e($nextCurso['nivel'] . ' ' . $nextCurso['grado'] . '° ' . $nextCurso['paralelo']) ?> &rarr;</a>
-        <?php else: ?>
-            <button class="btn btn-outline-secondary btn-sm ms-1" disabled>Siguiente &rarr;</button>
+            <a href="<?= e(base_url('/ver-curso?curso=' . $nextCurso['id_curso'])) ?>" class="btn btn-outline-secondary btn-sm px-3 rounded-3 d-inline-flex align-items-center gap-1" title="Curso siguiente">
+                <span><?= e($nextCurso['grado'] . '° ' . $nextCurso['paralelo']) ?></span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+            </a>
         <?php endif; ?>
-    </div>
-    <div>
-        <a href="javascript:history.back()" class="btn btn-outline-secondary btn-sm">Volver</a>
-        <a href="<?= e(base_url('/ver-curso/excel?curso=' . $course['id_curso'])) ?>" class="btn btn-success btn-sm ms-1">📥 Excel</a>
+
+        <?php if (!$esInicial): ?>
+            <a href="<?= e(base_url('/boletin?id_curso=' . $course['id_curso'])) ?>" class="btn btn-view-boletin btn-sm">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                <span>Boletín</span>
+            </a>
+        <?php endif; ?>
+
+        <a href="<?= e(base_url('/ver-curso/excel?curso=' . $course['id_curso'])) ?>" class="btn btn-outline-success btn-sm px-3 rounded-3 d-inline-flex align-items-center gap-1 shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            <span>Excel</span>
+        </a>
+
+        <a href="<?= e($backUrl) ?>" class="btn btn-outline-secondary btn-sm px-3 rounded-3 d-inline-flex align-items-center gap-1">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            <span>Volver a <?= e($course['nivel']) ?></span>
+        </a>
     </div>
 </div>
 
@@ -63,13 +84,13 @@
         <table class="table table-sm align-middle mb-0" style="font-size:0.82rem;min-width:600px;">
             <thead>
                 <tr>
-                    <th style="width:36px;min-width:36px;max-width:36px;" class="text-center text-white">#</th>
-                    <th style="min-width:180px;" class="text-white">Estudiante</th>
+                    <th style="width:36px;min-width:36px;max-width:36px;background:var(--table-header-bg);color:var(--main-text);" class="text-center">#</th>
+                    <th style="min-width:180px;background:var(--table-header-bg);color:var(--main-text);">Estudiante</th>
                     <?php foreach ($subjects as $sub): ?>
-                        <th colspan="<?= $esInicial ? count($trimestres) : 4 ?>" class="text-center text-white" style="background:var(--table-header-bg);min-width:<?= $esInicial ? count($trimestres)*45 : 180 ?>px;"><?= e($sub['nombre']) ?></th>
+                        <th colspan="<?= $esInicial ? count($trimestres) : 4 ?>" class="text-center" style="background:var(--table-header-bg);color:var(--main-text);min-width:<?= $esInicial ? count($trimestres)*45 : 180 ?>px;"><?= e($sub['nombre']) ?></th>
                     <?php endforeach; ?>
                     <?php if (!$esInicial): ?>
-                        <th class="text-center text-white" style="background:var(--table-header-bg);min-width:55px;">P. Gral</th>
+                        <th class="text-center" style="background:var(--table-header-bg);color:var(--main-text);min-width:55px;">P. Gral</th>
                     <?php endif; ?>
                 </tr>
                 <tr>

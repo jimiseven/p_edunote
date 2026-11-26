@@ -68,10 +68,92 @@ class StudentController extends Controller
             $this->redirect('/estudiantes');
         }
 
+        $activeTab = ($_GET['tab'] ?? '') === 'historial' ? 'historial' : 'personal';
+
         $this->view('students/show', [
             'title' => 'Detalle de Estudiante',
             'student' => $student,
+            'academicHistory' => Student::academicHistory($id),
+            'activeTab' => $activeTab,
+            'success' => flash('success'),
+            'error' => flash('error'),
         ]);
+    }
+
+    public function historialPdf(): void
+    {
+        require_any_role(['Administrador', 'Secretaria']);
+
+        $id = (int) ($_GET['id'] ?? 0);
+        $gestionFilter = (int) ($_GET['gestion'] ?? 0);
+
+        $student = Student::find($id);
+        if (!$student) {
+            http_response_code(404);
+            exit('Estudiante no encontrado.');
+        }
+
+        $academicHistory = Student::academicHistory($id);
+        if ($gestionFilter > 0) {
+            $academicHistory = array_values(array_filter(
+                $academicHistory,
+                static fn(array $item) => (int) $item['matricula']['id_gestion'] === $gestionFilter
+            ));
+        }
+
+        if (empty($academicHistory)) {
+            exit('El estudiante no tiene historial académico registrado para generar el PDF.');
+        }
+
+        extract([
+            'student' => $student,
+            'academicHistory' => $academicHistory,
+        ], EXTR_SKIP);
+
+        $viewFile = BASE_PATH . '/app/views/students/historial_pdf.php';
+        if (!is_file($viewFile)) {
+            exit('Vista PDF no encontrada.');
+        }
+
+        ob_start();
+        require $viewFile;
+        $html = ob_get_clean();
+
+        $options = new \Dompdf\Options();
+        $options->set('isHtml5ParserEnabled', true);
+        $options->set('defaultFont', 'DejaVu Sans');
+
+        $dompdf = new \Dompdf\Dompdf($options);
+        $dompdf->loadHtml($html, 'UTF-8');
+        // Media carta horizontal: 21.6 cm ancho x 14 cm alto (612.28 pt x 396.85 pt)
+        $dompdf->setPaper([0, 0, 396.85, 612.28], 'landscape');
+        $dompdf->render();
+
+        $safeName = preg_replace('/[^A-Za-z0-9_-]+/', '_', trim($student['apellido_paterno'] . '_' . $student['nombres']));
+        $filename = 'Historial_Academico_' . ($safeName ?: $id) . '.pdf';
+        $dompdf->stream($filename, ['Attachment' => false]);
+        exit;
+    }
+
+    public function updateDificultades(): void
+    {
+        require_any_role(['Administrador', 'Secretaria']);
+        verify_csrf();
+
+        $id = (int) ($_POST['id_estudiante'] ?? 0);
+        if ($id <= 0) {
+            flash('error', 'Estudiante no válido.');
+            $this->redirect('/estudiantes');
+        }
+
+        try {
+            Student::updateDificultades($id, $_POST);
+            flash('success', 'Información de discapacidad y dificultades actualizada correctamente.');
+        } catch (\Throwable $exception) {
+            flash('error', 'Error al actualizar la información de discapacidad: ' . $exception->getMessage());
+        }
+
+        $this->redirect('/estudiantes/show?id=' . $id);
     }
 
     public function edit(): void

@@ -22,8 +22,9 @@ $adicionalTabs = [
         <h1 class="main-title mb-1">Registro de Estudiante</h1>
         <p class="text-muted mb-0">Complete la información en cada una de las pestañas.</p>
     </div>
-    <a href="<?= e(base_url('/estudiantes')) ?>" class="btn btn-outline-secondary">
-        <i class="feather-arrow-left me-2"></i>Volver
+    <a href="<?= e(base_url('/estudiantes')) ?>" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+        <span>Volver</span>
     </a>
 </div>
 
@@ -39,7 +40,7 @@ $adicionalTabs = [
 
     <div class="card shadow-lg" style="border: 0; border-radius: 16px; overflow: hidden; border-top: 4px solid transparent; border-image: linear-gradient(90deg, #388cff, #10b981, #f59e0b) 1;">
         <!-- Tabs principales -->
-        <div class="card-header p-3" style="background: #f8fafc; border-bottom: 2px solid #e2e8f0;">
+        <div class="card-header p-3" style="background: var(--table-header-bg); border-bottom: 1px solid var(--bs-border-color);">
             <ul class="nav nav-pills nav-fill" role="tablist" style="gap: 0.5rem;">
                 <?php $first = true; foreach ($mainTabs as $index => $tab): ?>
                     <li class="nav-item" role="presentation">
@@ -47,8 +48,15 @@ $adicionalTabs = [
                                 data-bs-toggle="tab" data-bs-target="#<?= e($tab['id']) ?>"
                                 type="button" role="tab"
                                 data-default-bg="<?= e($tab['gradient']) ?>"
-                                style="<?= $first ? 'background: ' . $tab['gradient'] . '; color: #fff;' : 'background: #fff; color: #475569;' ?> border-radius: 10px; border: 1px solid #e2e8f0; padding: 0.85rem 1rem;">
-                            <i class="feather-<?= e($tab['icon']) ?> me-2" style="width: 16px; height: 16px;"></i><?= e($tab['label']) ?>
+                                style="<?= $first ? 'background: ' . $tab['gradient'] . '; color: #fff;' : 'background: var(--table-cell-bg); color: var(--main-text);' ?> border-radius: 10px; border: 1px solid var(--bs-border-color); padding: 0.85rem 1rem;">
+                            <?php if ($tab['icon'] === 'user'): ?>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                            <?php elseif ($tab['icon'] === 'users'): ?>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                            <?php else: ?>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                            <?php endif; ?>
+                            <span><?= e($tab['label']) ?></span>
                         </button>
                     </li>
                 <?php $first = false; endforeach; ?>
@@ -280,12 +288,14 @@ $adicionalTabs = [
         </div>
 
         <!-- Footer con botones -->
-        <div class="card-footer d-flex justify-content-between align-items-center bg-white border-top" style="padding: 1.25rem 1.5rem;">
-            <a href="<?= e(base_url('/estudiantes')) ?>" class="btn btn-outline-secondary px-4">
-                <i class="feather-arrow-left me-2"></i>Cancelar
+        <div class="card-footer d-flex justify-content-between align-items-center" style="padding: 1.25rem 1.5rem; background: var(--table-cell-bg); border-top: 1px solid var(--bs-border-color);">
+            <a href="<?= e(base_url('/estudiantes')) ?>" class="btn btn-outline-secondary px-4 d-inline-flex align-items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                <span>Cancelar</span>
             </a>
-            <button type="submit" class="btn btn-primary px-5 fw-semibold" style="background: linear-gradient(135deg, #388cff, #4abff9); border: 0;">
-                <i class="feather-save me-2"></i>Guardar Estudiante
+            <button type="submit" class="btn btn-primary-gradient px-4">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                <span>Guardar Estudiante</span>
             </button>
         </div>
     </div>

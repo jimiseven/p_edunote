@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Models\Announcement;
 use App\Models\Grade;
 
 class GradeController extends Controller
@@ -43,6 +44,7 @@ class GradeController extends Controller
             'students' => $students,
             'existingGrades' => $existingGrades,
             'esInicial' => $esInicial,
+            'announcements' => Announcement::activeForTeacher((int) $_SESSION['user_id']),
             'success' => flash('success'),
             'error' => flash('error'),
         ]);

@@ -74,7 +74,7 @@ class Report
     public static function students(int $idCurso, int $idGestion): array
     {
         $stmt = Database::connection()->prepare(
-            "SELECT e.id_estudiante, e.nombres, e.apellido_paterno, e.apellido_materno
+            "SELECT e.id_estudiante, e.nombres, e.apellido_paterno, e.apellido_materno, e.ci, e.rude
              FROM estudiantes e
              INNER JOIN matriculas m ON m.id_estudiante = e.id_estudiante
              WHERE m.id_curso = ? AND m.id_gestion = ?

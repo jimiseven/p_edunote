@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 use App\Controllers\AuthController;
 use App\Controllers\AcademicPeriodController;
+use App\Controllers\AnnouncementController;
+use App\Controllers\CourseAdvisorController;
 use App\Controllers\CourseController;
 use App\Controllers\CourseSubjectController;
 use App\Controllers\CourseViewController;
 use App\Controllers\DashboardController;
+use App\Controllers\FinanceController;
 use App\Controllers\GradeController;
 use App\Controllers\ReportBuilderController;
 use App\Controllers\ReportController;
@@ -15,6 +18,7 @@ use App\Controllers\StudentController;
 use App\Controllers\SubjectController;
 use App\Controllers\TeacherAssignmentController;
 use App\Controllers\TeacherDashboardController;
+use App\Controllers\TeacherFinanceController;
 use App\Controllers\UserController;
 
 $router->get('/', [AuthController::class, 'showLogin']);
@@ -53,10 +57,14 @@ $router->get('/ver-curso', [CourseViewController::class, 'show']);
 $router->get('/ver-curso/excel', [CourseViewController::class, 'excel']);
 $router->get('/boletin', [ReportController::class, 'boletin']);
 $router->get('/boletin/pdf', [ReportController::class, 'pdf']);
+$router->get('/boletin/boletines-pdf', [ReportController::class, 'boletinesPdf']);
 $router->get('/reportes', [ReportBuilderController::class, 'index']);
 $router->get('/reportes/constructor', [ReportBuilderController::class, 'constructor']);
 $router->post('/reportes/constructor', [ReportBuilderController::class, 'constructor']);
 $router->get('/reportes/ver', [ReportBuilderController::class, 'ver']);
+$router->get('/reportes/excel', [ReportBuilderController::class, 'excel']);
+$router->get('/reportes/pdf', [ReportBuilderController::class, 'pdf']);
+$router->get('/reportes/duplicar', [ReportBuilderController::class, 'duplicate']);
 $router->get('/reportes/eliminar', [ReportBuilderController::class, 'delete']);
 $router->get('/docentes-asignaciones', [TeacherAssignmentController::class, 'index']);
 $router->get('/docentes-asignaciones/create', [TeacherAssignmentController::class, 'create']);
@@ -64,10 +72,15 @@ $router->post('/docentes-asignaciones/store', [TeacherAssignmentController::clas
 $router->get('/docentes-asignaciones/edit', [TeacherAssignmentController::class, 'edit']);
 $router->post('/docentes-asignaciones/update', [TeacherAssignmentController::class, 'update']);
 $router->post('/docentes-asignaciones/status', [TeacherAssignmentController::class, 'status']);
+$router->get('/asesores-cursos', [CourseAdvisorController::class, 'index']);
+$router->post('/asesores-cursos/assign', [CourseAdvisorController::class, 'assign']);
+$router->post('/asesores-cursos/unassign', [CourseAdvisorController::class, 'unassign']);
 $router->get('/estudiantes', [StudentController::class, 'index']);
 $router->get('/estudiantes/create', [StudentController::class, 'create']);
 $router->post('/estudiantes/store', [StudentController::class, 'store']);
 $router->get('/estudiantes/show', [StudentController::class, 'show']);
+$router->get('/estudiantes/historial-pdf', [StudentController::class, 'historialPdf']);
+$router->post('/estudiantes/update-dificultades', [StudentController::class, 'updateDificultades']);
 $router->get('/estudiantes/edit', [StudentController::class, 'edit']);
 $router->post('/estudiantes/update', [StudentController::class, 'update']);
 $router->post('/estudiantes/delete', [StudentController::class, 'delete']);
@@ -77,3 +90,33 @@ $router->post('/usuarios/store', [UserController::class, 'store']);
 $router->get('/usuarios/edit', [UserController::class, 'edit']);
 $router->post('/usuarios/update', [UserController::class, 'update']);
 $router->post('/usuarios/status', [UserController::class, 'toggleStatus']);
+
+$router->get('/anuncios', [AnnouncementController::class, 'index']);
+$router->get('/anuncios/create', [AnnouncementController::class, 'create']);
+$router->post('/anuncios/store', [AnnouncementController::class, 'store']);
+$router->get('/anuncios/edit', [AnnouncementController::class, 'edit']);
+$router->post('/anuncios/update', [AnnouncementController::class, 'update']);
+$router->post('/anuncios/toggle', [AnnouncementController::class, 'toggle']);
+$router->post('/anuncios/delete', [AnnouncementController::class, 'delete']);
+
+// Finanzas y Cobros por Actividad (Administracion)
+$router->get('/finanzas', [FinanceController::class, 'index']);
+$router->get('/finanzas/create', [FinanceController::class, 'create']);
+$router->post('/finanzas/store', [FinanceController::class, 'store']);
+$router->get('/finanzas/edit', [FinanceController::class, 'edit']);
+$router->post('/finanzas/update', [FinanceController::class, 'update']);
+$router->post('/finanzas/status', [FinanceController::class, 'status']);
+$router->get('/finanzas/actividad', [FinanceController::class, 'activity']);
+$router->post('/finanzas/cobros/store', [FinanceController::class, 'savePayments']);
+$router->post('/finanzas/informe/revisar', [FinanceController::class, 'reviewReport']);
+$router->get('/finanzas/pdf', [FinanceController::class, 'pdf']);
+$router->get('/finanzas/excel', [FinanceController::class, 'excel']);
+
+// Finanzas y Cobros por Curso (Docente)
+$router->get('/docente/finanzas', [TeacherFinanceController::class, 'index']);
+$router->get('/docente/finanzas/create', [TeacherFinanceController::class, 'create']);
+$router->post('/docente/finanzas/store', [TeacherFinanceController::class, 'store']);
+$router->get('/docente/finanzas/cobros', [TeacherFinanceController::class, 'payments']);
+$router->post('/docente/finanzas/cobros/store', [TeacherFinanceController::class, 'savePayments']);
+$router->post('/docente/finanzas/enviar-informe', [TeacherFinanceController::class, 'submitReport']);
+$router->get('/docente/finanzas/pdf', [TeacherFinanceController::class, 'pdf']);

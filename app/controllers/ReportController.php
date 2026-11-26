@@ -191,4 +191,53 @@ class ReportController extends Controller
         $options->stream($filename, ['Attachment' => true]); // 'Attachment' => false for inline
         exit;
     }
+
+    public function boletinesPdf(): void
+    {
+        require_any_role(['Administrador', 'Secretaria', 'Director']);
+
+        $idCurso = (int) ($_GET['id_curso'] ?? 0);
+        if ($idCurso <= 0) exit('Curso no valido.');
+
+        $course = Report::courseInfo($idCurso);
+        if (!$course) exit('Curso no encontrado.');
+
+        $gestion = Report::activeGestion();
+        if (!$gestion) exit('No hay gestion activa.');
+
+        $gestionId = (int) $gestion['id_gestion'];
+
+        $subjects = Report::subjects($idCurso);
+        $students = Report::students($idCurso, $gestionId);
+        $grades = Report::gradesByCourse($idCurso, $gestionId);
+
+        if (empty($students) || empty($subjects['todas'])) {
+            exit('No hay estudiantes o materias para generar los boletines.');
+        }
+
+        extract([
+            'course' => $course,
+            'gestion' => $gestion,
+            'subjects' => $subjects,
+            'students' => $students,
+            'grades' => $grades,
+        ], EXTR_SKIP);
+
+        $viewFile = BASE_PATH . '/app/views/boletin/boletines.php';
+        if (!is_file($viewFile)) exit('Vista PDF no encontrada.');
+
+        ob_start();
+        require $viewFile;
+        $html = ob_get_clean();
+
+        $dompdf = new \Dompdf\Dompdf();
+        $dompdf->loadHtml($html);
+        // Media carta horizontal: 21.6 cm ancho x 14 cm alto (612.28 pt x 396.85 pt)
+        $dompdf->setPaper([0, 0, 396.85, 612.28], 'landscape');
+        $dompdf->render();
+
+        $filename = 'Boletines_' . str_replace(' ', '_', $course['nivel'] . '_' . $course['grado'] . '_' . $course['paralelo']) . '.pdf';
+        $dompdf->stream($filename, ['Attachment' => false]);
+        exit;
+    }
 }
