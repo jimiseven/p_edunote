@@ -170,23 +170,26 @@ $action = $isEdit ? base_url('/usuarios/update') : base_url('/usuarios/store');
 
                         <!-- Rol -->
                         <div class="col-md-6">
-                            <label class="form-label small fw-semibold text-secondary">
+                            <label class="form-label small fw-semibold text-secondary" for="userRoleSelect">
                                 Rol Institucional <span class="text-danger">*</span>
                             </label>
                             <div class="input-group">
                                 <span class="input-group-text">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
                                 </span>
-                                <select name="id_rol" class="form-select" required>
+                                <select name="id_rol" id="userRoleSelect" class="form-select" required>
                                     <option value="">Seleccionar rol...</option>
                                     <?php foreach ($roles as $role): ?>
-                                        <option value="<?= e($role['id_rol']) ?>" <?= (int)($user['id_rol'] ?? 0) === (int)$role['id_rol'] ? 'selected' : '' ?>>
+                                        <option value="<?= e($role['id_rol']) ?>"
+                                                data-role-name="<?= e($role['nombre']) ?>"
+                                                data-role-desc="<?= e($role['descripcion'] ?? '') ?>"
+                                                <?= (int)($user['id_rol'] ?? 0) === (int)$role['id_rol'] ? 'selected' : '' ?>>
                                             <?= e($role['nombre']) ?>
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
-                            <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">Define los módulos y nivel de permisos autorizados.</small>
+                            <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">Define las áreas y nivel de acceso autorizados en el sistema.</small>
                         </div>
 
                         <!-- Contraseña -->
@@ -207,6 +210,29 @@ $action = $isEdit ? base_url('/usuarios/update') : base_url('/usuarios/store');
                             <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">
                                 <?= $isEdit ? 'Deje este campo vacío si no desea modificar la clave de acceso.' : 'Mínimo 6 caracteres recomendados con combinación de letras y números.' ?>
                             </small>
+                        </div>
+
+                        <!-- Áreas de acceso según el rol elegido -->
+                        <div class="col-12 pb-3">
+                            <div id="roleAccessEmpty" class="role-access-empty small d-flex align-items-center gap-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                                <span>Seleccione un <strong>Rol Institucional</strong> para ver a qué áreas del sistema tendrá acceso el usuario.</span>
+                            </div>
+
+                            <div id="roleAccessCard" class="role-access-card d-none">
+                                <div class="role-access-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <span id="roleAccessBadge" class="badge rounded-pill"></span>
+                                        <span id="roleAccessSummary" class="small fw-medium text-dark-emphasis"></span>
+                                    </div>
+                                    <span id="roleAccessCount" class="badge badge-subtle-secondary rounded-pill"></span>
+                                </div>
+                                <div class="p-3">
+                                    <div class="small fw-semibold text-secondary mb-2">Áreas habilitadas para este rol:</div>
+                                    <div id="roleAccessAreasGrid" class="row g-2"></div>
+                                </div>
+                                <div id="roleAccessRestricted" class="role-access-restricted text-muted d-none"></div>
+                            </div>
                         </div>
                     </div>
                     </section>
@@ -247,6 +273,108 @@ document.addEventListener('DOMContentLoaded', function() {
                 iconEyeOff.classList.add('d-none');
             }
         });
+    }
+
+    var roleAccessMap = <?= json_encode((object) ($roleAccessMap ?? []), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    var roleSelect = document.getElementById('userRoleSelect');
+    var emptyBox = document.getElementById('roleAccessEmpty');
+    var accessCard = document.getElementById('roleAccessCard');
+    var accessBadge = document.getElementById('roleAccessBadge');
+    var accessSummary = document.getElementById('roleAccessSummary');
+    var accessCount = document.getElementById('roleAccessCount');
+    var areasGrid = document.getElementById('roleAccessAreasGrid');
+    var restrictedBox = document.getElementById('roleAccessRestricted');
+
+    function renderRoleAccess() {
+        if (!roleSelect || !emptyBox || !accessCard) return;
+
+        var selectedOption = roleSelect.options[roleSelect.selectedIndex];
+        var roleName = selectedOption ? (selectedOption.dataset.roleName || '') : '';
+        var roleDesc = selectedOption ? (selectedOption.dataset.roleDesc || '') : '';
+        var info = roleName ? roleAccessMap[roleName] : null;
+
+        if (!roleSelect.value || !roleName) {
+            emptyBox.classList.remove('d-none');
+            accessCard.classList.add('d-none');
+            return;
+        }
+
+        emptyBox.classList.add('d-none');
+        accessCard.classList.remove('d-none');
+        areasGrid.innerHTML = '';
+
+        if (!info) {
+            accessBadge.className = 'badge rounded-pill badge-subtle-secondary';
+            accessBadge.textContent = 'Rol: ' + roleName;
+            accessSummary.textContent = roleDesc || 'Permisos configurados según este rol.';
+            accessCount.textContent = '';
+            restrictedBox.classList.add('d-none');
+            return;
+        }
+
+        accessBadge.className = 'badge rounded-pill ' + (info.badgeClass || 'badge-subtle-primary');
+        accessBadge.textContent = 'Rol: ' + roleName;
+        accessSummary.textContent = info.summary || roleDesc;
+
+        var areas = Array.isArray(info.areas) ? info.areas : [];
+        accessCount.textContent = areas.length === 1 ? '1 área habilitada' : areas.length + ' áreas habilitadas';
+
+        areas.forEach(function(item) {
+            var col = document.createElement('div');
+            col.className = 'col-md-6';
+
+            var card = document.createElement('div');
+            card.className = 'role-access-area-item';
+
+            var top = document.createElement('div');
+            top.className = 'd-flex flex-wrap align-items-center justify-content-between gap-1 mb-1';
+
+            var titleWrap = document.createElement('div');
+            titleWrap.className = 'd-flex align-items-center gap-1 fw-semibold small text-dark-emphasis';
+
+            var checkIcon = document.createElement('span');
+            checkIcon.className = 'text-success fw-bold';
+            checkIcon.textContent = '✓';
+            titleWrap.appendChild(checkIcon);
+
+            var titleText = document.createElement('span');
+            titleText.textContent = item.area || '';
+            titleWrap.appendChild(titleText);
+
+            var levelBadge = document.createElement('span');
+            levelBadge.className = 'badge ' + (item.badgeClass || 'badge-subtle-secondary');
+            levelBadge.textContent = item.access || '';
+
+            top.appendChild(titleWrap);
+            top.appendChild(levelBadge);
+
+            var detail = document.createElement('div');
+            detail.className = 'text-muted';
+            detail.style.fontSize = '0.76rem';
+            detail.textContent = item.detail || '';
+
+            card.appendChild(top);
+            card.appendChild(detail);
+            col.appendChild(card);
+            areasGrid.appendChild(col);
+        });
+
+        var restricted = Array.isArray(info.restricted) ? info.restricted : [];
+        if (restricted.length > 0) {
+            restrictedBox.textContent = '';
+            var strong = document.createElement('strong');
+            strong.textContent = 'Sin acceso: ';
+            restrictedBox.appendChild(strong);
+            restrictedBox.appendChild(document.createTextNode(restricted.join(' · ')));
+            restrictedBox.classList.remove('d-none');
+        } else {
+            restrictedBox.classList.add('d-none');
+        }
+    }
+
+    if (roleSelect) {
+        roleSelect.addEventListener('change', renderRoleAccess);
+        renderRoleAccess();
     }
 });
 </script>

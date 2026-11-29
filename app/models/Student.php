@@ -285,7 +285,7 @@ class Student
                 }
 
                 $present = array_filter($vals, static fn($v) => $v !== null);
-                $avg = (!$esInicial && count($present) > 0) ? (array_sum($present) / count($present)) : null;
+                $avg = (!$esInicial && count($present) > 0) ? round(array_sum($present) / count($present), 2) : null;
 
                 $r['notas'] = $vals;
                 $r['comentarios'] = $comments;
@@ -311,7 +311,7 @@ class Student
             if ($esInicial) {
                 $estadoAcademico = $comentariosRegistrados > 0 ? 'Con valoraciones' : 'Sin registros';
             } elseif ($promedioGeneral !== null) {
-                $estadoAcademico = $promedioGeneral >= 51 ? 'APROBADO' : 'REPROBADO';
+                $estadoAcademico = ($reprobadas === 0 && $promedioGeneral >= 51) ? 'APROBADO' : 'REPROBADO';
             }
 
             $history[] = [

@@ -196,13 +196,27 @@
 </div>
 
 <?php if ($canManage): ?>
+<?php
+$teacherModalData = array_map(static function (array $t): array {
+    return [
+        'id' => (int) $t['id_personal'],
+        'nombres' => (string) ($t['nombres'] ?? ''),
+        'apellidos' => (string) ($t['apellidos'] ?? ''),
+        'displayName' => trim(($t['apellidos'] ?? '') . ', ' . ($t['nombres'] ?? '')),
+        'ci' => (string) ($t['ci'] ?? ''),
+        'especialidad' => (string) ($t['especialidad'] ?? ''),
+        'ocupadoCurso' => !empty($t['asesor_id_curso']) ? (int) $t['asesor_id_curso'] : 0,
+    ];
+}, $teachers);
+?>
 <!-- Modal Asignar / Cambiar Asesor -->
 <div class="modal fade" id="modalAsignarAsesor" tabindex="-1" aria-labelledby="modalAsignarAsesorLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <form method="POST" action="<?= e(base_url('/asesores-cursos/assign')) ?>" class="modal-content shadow border-0">
+        <form method="POST" action="<?= e(base_url('/asesores-cursos/assign')) ?>" id="modalFormAsesor" class="modal-content shadow border-0">
             <?= csrf_field() ?>
             <input type="hidden" name="id_gestion" value="<?= (int) $selectedGestion ?>">
             <input type="hidden" name="id_curso" id="modalCursoId" value="">
+            <input type="hidden" name="id_personal" id="modalSelectedPersonalId" value="">
 
             <div class="modal-header">
                 <h5 class="modal-title fw-bold" id="modalAsignarAsesorLabel">
@@ -212,30 +226,50 @@
             </div>
 
             <div class="modal-body">
+                <div id="modalValidationAlert" class="alert alert-warning py-2 px-3 small d-none mb-3" role="alert"></div>
+
                 <div class="mb-3">
-                    <label class="form-label small fw-semibold text-secondary">Profesor Asesor <span class="text-danger">*</span></label>
-                    <select name="id_personal" id="modalSelectPersonal" class="form-select" required>
-                        <option value="">Seleccione un docente...</option>
-                        <?php foreach ($teachers as $t): ?>
-                            <?php
-                            $tid = (int) $t['id_personal'];
-                            $ocupadoEn = $t['asesor_id_curso'] ? (int) $t['asesor_id_curso'] : 0;
-                            $ocupadoLabel = $ocupadoEn > 0 ? ($t['asesor_nivel'] . ' ' . $t['asesor_grado'] . '° ' . $t['asesor_paralelo']) : '';
-                            ?>
-                            <option value="<?= $tid ?>"
-                                    data-ocupado-curso="<?= $ocupadoEn ?>"
-                                    data-ocupado-label="<?= e($ocupadoLabel) ?>">
-                                <?= e(trim($t['apellidos'] . ', ' . $t['nombres'])) ?> (CI: <?= e($t['ci']) ?>)<?= $ocupadoEn > 0 ? (' — [Asesor en: ' . e($ocupadoLabel) . ']') : '' ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label small fw-semibold text-secondary mb-0" for="modalTeacherSearch">
+                            Profesor Asesor <span class="text-danger">*</span>
+                        </label>
+                        <small class="text-muted" id="modalTeacherCountLabel">0 disponibles</small>
+                    </div>
+
+                    <div class="input-group mb-2">
+                        <span class="input-group-text">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </span>
+                        <input type="text"
+                               id="modalTeacherSearch"
+                               class="form-control"
+                               placeholder="Buscar profesor por nombre, apellido o CI..."
+                               autocomplete="off">
+                        <button type="button"
+                                id="modalClearTeacherSearch"
+                                class="btn btn-outline-secondary d-none"
+                                title="Limpiar búsqueda">
+                            ×
+                        </button>
+                    </div>
+
+                    <div id="modalTeacherList" class="advisor-teacher-list" role="listbox" aria-label="Profesores disponibles"></div>
+
+                    <div id="modalNoTeachersAvailable" class="alert alert-info py-2 px-3 small mb-0 mt-2 d-none">
+                        Todos los docentes activos ya tienen un curso asignado como asesor en esta gestión.
+                    </div>
+                    <div id="modalNoTeachersMatch" class="text-center py-3 text-muted small border rounded-3 mt-2 d-none">
+                        No se encontraron profesores que coincidan con la búsqueda.
+                    </div>
+
+                    <div id="modalSelectedTeacherSummary" class="small text-primary fw-medium mt-2 d-none"></div>
                     <small class="text-muted d-block mt-1">
-                        Los docentes que ya son asesores de otro curso en esta gestión aparecen deshabilitados.
+                        Solo se muestran profesores sin curso asignado como asesor en esta gestión.
                     </small>
                 </div>
 
                 <div class="mb-0">
-                    <label class="form-label small fw-semibold text-secondary">Observación / Nota (opcional)</label>
+                    <label class="form-label small fw-semibold text-secondary" for="modalObservacion">Observación / Nota (opcional)</label>
                     <input type="text" name="observacion" id="modalObservacion" class="form-control" maxlength="255"
                            placeholder="Ej: Designado por consejo docente">
                 </div>
@@ -243,7 +277,7 @@
 
             <div class="modal-footer d-flex justify-content-between">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" class="btn btn-primary-gradient px-4">Guardar Asesor</button>
+                <button type="submit" id="modalSubmitAsesor" class="btn btn-primary-gradient px-4">Guardar Asesor</button>
             </div>
         </form>
     </div>
@@ -251,31 +285,213 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    var allTeachers = <?= json_encode($teacherModalData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+
+    var modalEl = document.getElementById('modalAsignarAsesor');
+    var modalForm = document.getElementById('modalFormAsesor');
     var modalCursoId = document.getElementById('modalCursoId');
     var modalCursoTitle = document.getElementById('modalCursoTitle');
-    var modalSelect = document.getElementById('modalSelectPersonal');
+    var modalSelectedIdInput = document.getElementById('modalSelectedPersonalId');
     var modalObs = document.getElementById('modalObservacion');
+    var searchInput = document.getElementById('modalTeacherSearch');
+    var clearSearchBtn = document.getElementById('modalClearTeacherSearch');
+    var listContainer = document.getElementById('modalTeacherList');
+    var countLabel = document.getElementById('modalTeacherCountLabel');
+    var noAvailableBox = document.getElementById('modalNoTeachersAvailable');
+    var noMatchBox = document.getElementById('modalNoTeachersMatch');
+    var selectedSummary = document.getElementById('modalSelectedTeacherSummary');
+    var validationAlert = document.getElementById('modalValidationAlert');
+    var submitBtn = document.getElementById('modalSubmitAsesor');
+
+    var activeCourseId = 0;
+    var activeCurrentPersonalId = 0;
+    var availableForCourse = [];
+
+    function normalizeText(value) {
+        return (value || '')
+            .toString()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function showModalValidation(message) {
+        if (!validationAlert) return;
+        validationAlert.textContent = message;
+        validationAlert.classList.remove('d-none');
+    }
+
+    function hideModalValidation() {
+        if (!validationAlert) return;
+        validationAlert.classList.add('d-none');
+    }
+
+    function updateSelectedSummary() {
+        var selectedId = parseInt(modalSelectedIdInput.value || '0', 10);
+        var selectedTeacher = availableForCourse.find(function (t) {
+            return t.id === selectedId;
+        });
+
+        if (selectedTeacher) {
+            selectedSummary.textContent = 'Seleccionado: ' + selectedTeacher.displayName;
+            selectedSummary.classList.remove('d-none');
+            hideModalValidation();
+        } else {
+            selectedSummary.textContent = '';
+            selectedSummary.classList.add('d-none');
+        }
+    }
+
+    function renderTeacherList() {
+        var query = normalizeText(searchInput.value.trim());
+        clearSearchBtn.classList.toggle('d-none', query === '');
+
+        var filtered = availableForCourse.filter(function (t) {
+            if (query === '') return true;
+            var haystack = normalizeText(
+                t.nombres + ' ' + t.apellidos + ' ' + t.apellidos + ' ' + t.nombres + ' ' + t.ci + ' ' + t.especialidad
+            );
+            return haystack.indexOf(query) !== -1;
+        });
+
+        listContainer.innerHTML = '';
+
+        var unassignedCount = availableForCourse.filter(function (t) {
+            return t.ocupadoCurso === 0;
+        }).length;
+
+        if (query === '') {
+            countLabel.textContent = unassignedCount === 1
+                ? '1 docente sin curso'
+                : unassignedCount + ' docentes sin curso';
+        } else {
+            countLabel.textContent = filtered.length + ' coincidencia' + (filtered.length === 1 ? '' : 's');
+        }
+
+        var hasAnyAvailable = availableForCourse.length > 0;
+        listContainer.classList.toggle('d-none', !hasAnyAvailable || filtered.length === 0);
+        noAvailableBox.classList.toggle('d-none', hasAnyAvailable);
+        noMatchBox.classList.toggle('d-none', !hasAnyAvailable || filtered.length > 0);
+        searchInput.disabled = !hasAnyAvailable;
+        submitBtn.disabled = !hasAnyAvailable;
+
+        var selectedId = parseInt(modalSelectedIdInput.value || '0', 10);
+
+        filtered.forEach(function (t) {
+            var item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'advisor-teacher-item' + (t.id === selectedId ? ' is-selected' : '');
+            item.setAttribute('role', 'option');
+            item.setAttribute('aria-selected', t.id === selectedId ? 'true' : 'false');
+
+            var left = document.createElement('div');
+            left.className = 'd-flex align-items-center gap-2 min-w-0';
+
+            var radio = document.createElement('span');
+            radio.className = 'advisor-teacher-radio';
+            left.appendChild(radio);
+
+            var info = document.createElement('div');
+            info.className = 'min-w-0';
+
+            var nameEl = document.createElement('div');
+            nameEl.className = 'fw-semibold small text-truncate';
+            nameEl.textContent = t.displayName;
+            info.appendChild(nameEl);
+
+            var metaParts = [];
+            if (t.ci) metaParts.push('CI: ' + t.ci);
+            if (t.especialidad) metaParts.push(t.especialidad);
+            if (metaParts.length > 0) {
+                var metaEl = document.createElement('div');
+                metaEl.className = 'text-muted text-truncate';
+                metaEl.style.fontSize = '0.75rem';
+                metaEl.textContent = metaParts.join(' · ');
+                info.appendChild(metaEl);
+            }
+
+            left.appendChild(info);
+            item.appendChild(left);
+
+            if (activeCurrentPersonalId > 0 && t.id === activeCurrentPersonalId) {
+                var currentBadge = document.createElement('span');
+                currentBadge.className = 'badge badge-subtle-info flex-shrink-0';
+                currentBadge.textContent = 'Asesor actual';
+                item.appendChild(currentBadge);
+            }
+
+            item.addEventListener('click', function () {
+                modalSelectedIdInput.value = String(t.id);
+                Array.from(listContainer.children).forEach(function (el) {
+                    el.classList.remove('is-selected');
+                    el.setAttribute('aria-selected', 'false');
+                });
+                item.classList.add('is-selected');
+                item.setAttribute('aria-selected', 'true');
+                updateSelectedSummary();
+            });
+
+            listContainer.appendChild(item);
+        });
+    }
 
     document.querySelectorAll('.btn-open-asesor').forEach(function (btn) {
         btn.addEventListener('click', function () {
-            var cursoId = parseInt(btn.dataset.cursoId || '0', 10);
+            activeCourseId = parseInt(btn.dataset.cursoId || '0', 10);
+            activeCurrentPersonalId = parseInt(btn.dataset.personalId || '0', 10);
             var cursoLabel = btn.dataset.cursoLabel || '';
-            var currentPersonalId = btn.dataset.personalId || '';
             var obs = btn.dataset.observacion || '';
 
-            modalCursoId.value = cursoId;
+            modalCursoId.value = activeCourseId;
             modalCursoTitle.textContent = cursoLabel;
             modalObs.value = obs;
+            searchInput.value = '';
+            hideModalValidation();
 
-            Array.from(modalSelect.options).forEach(function (opt) {
-                if (!opt.value) return;
-                var occ = parseInt(opt.dataset.ocupadoCurso || '0', 10);
-                opt.disabled = (occ > 0 && occ !== cursoId);
+            // Mostrar solo docentes que aún no tienen curso asignado (y el asesor actual de este curso si se está cambiando)
+            availableForCourse = allTeachers.filter(function (t) {
+                return t.ocupadoCurso === 0 || (activeCurrentPersonalId > 0 && t.ocupadoCurso === activeCourseId);
             });
 
-            modalSelect.value = (currentPersonalId && currentPersonalId !== '0') ? currentPersonalId : '';
+            modalSelectedIdInput.value = activeCurrentPersonalId > 0 ? String(activeCurrentPersonalId) : '';
+            renderTeacherList();
+            updateSelectedSummary();
         });
     });
+
+    if (searchInput) {
+        searchInput.addEventListener('input', renderTeacherList);
+    }
+
+    if (clearSearchBtn) {
+        clearSearchBtn.addEventListener('click', function () {
+            searchInput.value = '';
+            renderTeacherList();
+            searchInput.focus();
+        });
+    }
+
+    if (modalEl) {
+        modalEl.addEventListener('shown.bs.modal', function () {
+            if (searchInput && !searchInput.disabled) {
+                searchInput.focus();
+            }
+        });
+    }
+
+    if (modalForm) {
+        modalForm.addEventListener('submit', function (event) {
+            var selectedId = parseInt(modalSelectedIdInput.value || '0', 10);
+            if (selectedId <= 0) {
+                event.preventDefault();
+                showModalValidation(
+                    availableForCourse.length === 0
+                        ? 'No hay profesores disponibles sin curso asignado en esta gestión.'
+                        : 'Seleccione un profesor de la lista antes de guardar.'
+                );
+            }
+        });
+    }
 });
 </script>
 <?php endif; ?>

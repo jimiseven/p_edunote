@@ -559,7 +559,7 @@ $showTabs = [
                                     </div>
                                     <div class="d-flex flex-wrap align-items-center gap-2 no-print">
                                         <?php if (!$esInicial && $res['promedio_general'] !== null): ?>
-                                            <span class="badge <?= $res['promedio_general'] >= 51 ? 'badge-subtle-success' : 'badge-subtle-danger' ?> px-3 py-2 fw-semibold">
+                                            <span class="badge <?= $res['estado_academico'] === 'APROBADO' ? 'badge-subtle-success' : 'badge-subtle-danger' ?> px-3 py-2 fw-semibold">
                                                 Promedio: <?= e(number_format((float) $res['promedio_general'], 2)) ?> · <?= e($res['estado_academico']) ?>
                                             </span>
                                         <?php endif; ?>

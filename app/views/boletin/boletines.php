@@ -129,17 +129,30 @@ $index = 0;
 
     $rows = [];
     foreach ($subjects['individuales'] as $materia) {
-        $rows[] = ['tipo' => 'materia', 'nombre' => $materia['nombre'], 'id' => (int) $materia['id_materia'], 'hija' => false];
+        $rows[] = [
+            'tipo' => 'materia',
+            'nombre' => $materia['nombre'],
+            'id' => (int) $materia['id_materia'],
+            'hija' => false,
+            'es_extra' => !empty($materia['es_extra']),
+        ];
     }
     foreach ($subjects['grupos'] as $grupo) {
         $rows[] = ['tipo' => 'grupo', 'nombre' => $grupo['nombre']];
         foreach ($grupo['hijas'] as $hija) {
-            $rows[] = ['tipo' => 'materia', 'nombre' => $hija['nombre'], 'id' => (int) $hija['id_materia'], 'hija' => true];
+            $rows[] = [
+                'tipo' => 'materia',
+                'nombre' => $hija['nombre'],
+                'id' => (int) $hija['id_materia'],
+                'hija' => true,
+                'es_extra' => !empty($hija['es_extra']),
+            ];
         }
     }
 
     $sumaPromedios = 0.0;
     $cuentaPromedios = 0;
+    $materiasReprobadas = 0;
     ?>
     <div class="boletin-page<?= $index < $totalStudents ? ' page-break' : '' ?>">
         <table class="doc-head">
@@ -193,9 +206,13 @@ $index = 0;
                     <?php else: ?>
                         <?php
                         $calc = $gradeFor($idEst, $row['id']);
-                        if ($calc['avg'] !== null) {
-                            $sumaPromedios += $calc['avg'];
+                        if ($calc['avg'] !== null && empty($row['es_extra'])) {
+                            $avgRounded = round((float) $calc['avg'], 2);
+                            $sumaPromedios += $avgRounded;
                             $cuentaPromedios++;
+                            if ($avgRounded < 51) {
+                                $materiasReprobadas++;
+                            }
                         }
                         ?>
                         <tr>
@@ -225,7 +242,7 @@ $index = 0;
         <div class="notes">
             Escala: 0-100 &middot; Mínima aprobación: 51 (subrayado: menor a 51).
             <?php if ($promedioGeneral !== null): ?>
-                &middot; Estado: <span class="estado"><?= $promedioGeneral >= 51 ? 'APROBADO' : 'REPROBADO' ?></span>
+                &middot; Estado: <span class="estado"><?= ($materiasReprobadas === 0 && $promedioGeneral >= 51) ? 'APROBADO' : 'REPROBADO' ?></span>
             <?php endif; ?>
         </div>
 

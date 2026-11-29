@@ -77,19 +77,19 @@ class SidebarHelper
     private static function adminMenu(): array
     {
         return [
+            'control' => [
+                'title' => 'PANEL DE CONTROL',
+                'links' => [
+                    ['url' => '/estudiantes', 'label' => 'Estudiantes', 'icon' => 'users'],
+                    ['url' => '/dashboard', 'label' => 'Dashboard', 'icon' => 'monitor'],
+                ],
+            ],
             'clases' => [
                 'title' => 'CLASES Y CURSOS',
                 'links' => [
                     ['url' => '/dashboard/inicial', 'label' => 'Inicial', 'icon' => 'user'],
                     ['url' => '/dashboard/primaria', 'label' => 'Primaria', 'icon' => 'book'],
                     ['url' => '/dashboard/secundaria', 'label' => 'Secundaria', 'icon' => 'layers'],
-                ],
-            ],
-            'control' => [
-                'title' => 'PANEL DE CONTROL',
-                'links' => [
-                    ['url' => '/estudiantes', 'label' => 'Estudiantes', 'icon' => 'users'],
-                    ['url' => '/dashboard', 'label' => 'Dashboard', 'icon' => 'monitor'],
                 ],
             ],
             'academico' => [
