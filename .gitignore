@@ -1,0 +1,12 @@
+# Ignorar carpeta de manuales y archivos temporales de Word/PDF
+manuales/
+~$*.docx
+~$*.xlsx
+
+# Cache de fuentes generada en tiempo de ejecucion por Dompdf
+vendor/dompdf/dompdf/lib/fonts/*.ufm.json
+
+# Metadatos locales de herramientas y editor
+.commandcode/
+.vscode/
+.idea/
