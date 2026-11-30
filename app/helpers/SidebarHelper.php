@@ -37,10 +37,34 @@ class SidebarHelper
             default => [],
         };
 
-        // Mark active links
+        // Detect the most specific active link so parent routes like /dashboard
+        // do not open sibling sections such as /dashboard/inicial.
+        $bestMatchLen = -1;
         foreach ($sections as $key => &$section) {
-            foreach ($section['links'] as $idx => &$link) {
-                $link['active'] = self::isActive($link['url'], $current, $link['force_active'] ?? null);
+            foreach ($section['links'] as &$link) {
+                $matched = self::isActive(
+                    $link['url'],
+                    $current,
+                    $link['force_active'] ?? null,
+                    (bool) ($link['exact'] ?? false)
+                );
+                $link['_matched'] = $matched;
+                if ($matched) {
+                    $len = strlen(rtrim($link['url'], '/'));
+                    if ($len > $bestMatchLen) {
+                        $bestMatchLen = $len;
+                    }
+                }
+            }
+            unset($link);
+        }
+        unset($section);
+
+        foreach ($sections as $key => &$section) {
+            foreach ($section['links'] as &$link) {
+                $len = strlen(rtrim($link['url'], '/'));
+                $link['active'] = ($link['_matched'] ?? false) && $len === $bestMatchLen;
+                unset($link['_matched']);
             }
             unset($link);
 
@@ -80,8 +104,8 @@ class SidebarHelper
             'control' => [
                 'title' => 'PANEL DE CONTROL',
                 'links' => [
-                    ['url' => '/estudiantes', 'label' => 'Estudiantes', 'icon' => 'users'],
-                    ['url' => '/dashboard', 'label' => 'Dashboard', 'icon' => 'monitor'],
+                    ['url' => '/estudiantes', 'label' => 'Estudiantes', 'icon' => 'users', 'shortcut' => 'Alt+1'],
+                    ['url' => '/dashboard', 'label' => 'Dashboard', 'icon' => 'monitor', 'shortcut' => 'Alt+2', 'exact' => true],
                 ],
             ],
             'clases' => [
@@ -95,11 +119,11 @@ class SidebarHelper
             'academico' => [
                 'title' => 'ACADEMICO',
                 'links' => [
-                    ['url' => '/cursos', 'label' => 'Cursos', 'icon' => 'book'],
-                    ['url' => '/materias', 'label' => 'Materias', 'icon' => 'calendar'],
+                    ['url' => '/cursos', 'label' => 'Cursos', 'icon' => 'book', 'shortcut' => 'Alt+3'],
+                    ['url' => '/materias', 'label' => 'Materias', 'icon' => 'calendar', 'shortcut' => 'Alt+4'],
                     ['url' => '/cursos-materias', 'label' => 'Materias por Curso', 'icon' => 'layers'],
                     ['url' => '/docentes-asignaciones', 'label' => 'Asignar Docentes', 'icon' => 'users'],
-                    ['url' => '/asesores-cursos', 'label' => 'Asesores de Curso', 'icon' => 'award'],
+                    ['url' => '/asesores-cursos', 'label' => 'Asesores de Curso', 'icon' => 'award', 'shortcut' => 'Alt+8'],
                     ['url' => '/trimestres', 'label' => 'Trimestres', 'icon' => 'calendar'],
                     ['url' => '/anuncios', 'label' => 'Anuncios', 'icon' => 'bell'],
                 ],
@@ -107,19 +131,19 @@ class SidebarHelper
             'admin' => [
                 'title' => 'ADMINISTRACION',
                 'links' => [
-                    ['url' => '/usuarios', 'label' => 'Usuarios', 'icon' => 'user'],
+                    ['url' => '/usuarios', 'label' => 'Usuarios', 'icon' => 'user', 'shortcut' => 'Alt+7'],
                 ],
             ],
             'reportes' => [
                 'title' => 'REPORTES',
                 'links' => [
-                    ['url' => '/reportes', 'label' => 'Reportes', 'icon' => 'file-text'],
+                    ['url' => '/reportes', 'label' => 'Reportes', 'icon' => 'file-text', 'shortcut' => 'Alt+5'],
                 ],
             ],
             'finanzas' => [
                 'title' => 'FINANZAS',
                 'links' => [
-                    ['url' => '/finanzas', 'label' => 'Cobros y Actividades', 'icon' => 'dollar-sign'],
+                    ['url' => '/finanzas', 'label' => 'Cobros y Actividades', 'icon' => 'dollar-sign', 'shortcut' => 'Alt+6'],
                 ],
             ],
         ];
@@ -142,20 +166,20 @@ class SidebarHelper
             'academico' => [
                 'title' => 'ACADEMICO',
                 'links' => [
-                    ['url' => '/asesores-cursos', 'label' => 'Asesores de Curso', 'icon' => 'award'],
+                    ['url' => '/asesores-cursos', 'label' => 'Asesores de Curso', 'icon' => 'award', 'shortcut' => 'Alt+8'],
                     ['url' => '/anuncios', 'label' => 'Anuncios', 'icon' => 'bell'],
                 ],
             ],
             'reportes' => [
                 'title' => 'REPORTES',
                 'links' => [
-                    ['url' => '/reportes', 'label' => 'Reportes', 'icon' => 'file-text'],
+                    ['url' => '/reportes', 'label' => 'Reportes', 'icon' => 'file-text', 'shortcut' => 'Alt+5'],
                 ],
             ],
             'finanzas' => [
                 'title' => 'FINANZAS',
                 'links' => [
-                    ['url' => '/finanzas', 'label' => 'Cobros y Actividades', 'icon' => 'dollar-sign'],
+                    ['url' => '/finanzas', 'label' => 'Cobros y Actividades', 'icon' => 'dollar-sign', 'shortcut' => 'Alt+6'],
                 ],
             ],
         ];
@@ -170,7 +194,7 @@ class SidebarHelper
             'cursos' => [
                 'title' => 'MIS CURSOS',
                 'links' => [
-                    ['url' => '/docente/dashboard', 'label' => 'Ver Cursos', 'icon' => 'book-open'],
+                    ['url' => '/docente/dashboard', 'label' => 'Ver Cursos', 'icon' => 'book-open', 'shortcut' => 'Alt+1'],
                 ],
             ],
         ];
@@ -182,7 +206,7 @@ class SidebarHelper
             $menu['finanzas'] = [
                 'title' => 'ASESORÍA Y FINANZAS',
                 'links' => [
-                    ['url' => '/docente/finanzas', 'label' => 'Finanzas (' . $cursoBadge . ')', 'icon' => 'dollar-sign'],
+                    ['url' => '/docente/finanzas', 'label' => 'Finanzas (' . $cursoBadge . ')', 'icon' => 'dollar-sign', 'shortcut' => 'Alt+6'],
                 ],
             ];
         }
@@ -214,7 +238,7 @@ class SidebarHelper
      * This allows parent links to be active when on child pages
      * (e.g. /usuarios is active on /usuarios/create).
      */
-    private static function isActive(string $url, string $current, ?string $force = null): bool
+    private static function isActive(string $url, string $current, ?string $force = null, bool $exact = false): bool
     {
         // p_edufile style: force active from session
         if ($force !== null && isset($_SESSION['force_active']) && $_SESSION['force_active'] === $force) {
@@ -227,6 +251,10 @@ class SidebarHelper
         // Exact match
         if ($url === $current) {
             return true;
+        }
+
+        if ($exact) {
+            return false;
         }
 
         // Parent match: current URL starts with link URL (and has more path after)

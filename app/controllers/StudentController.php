@@ -8,6 +8,13 @@ use App\Core\Controller;
 use App\Models\Course;
 use App\Models\Student;
 use PDOException;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class StudentController extends Controller
 {
@@ -206,6 +213,458 @@ class StudentController extends Controller
         Student::softDelete($id);
         flash('success', 'Estudiante retirado correctamente.');
         $this->redirect('/estudiantes');
+    }
+
+    public function importForm(): void
+    {
+        require_any_role(['Administrador', 'Secretaria']);
+
+        $resultJson = flash('import_result');
+        $importResult = null;
+        if ($resultJson !== null) {
+            $decoded = json_decode($resultJson, true);
+            if (is_array($decoded)) {
+                $importResult = $decoded;
+            }
+        }
+
+        $selectedMode = flash('old_import_mode') ?: 'por_curso';
+        $selectedCourseId = (int) (flash('old_import_curso') ?: 0);
+        $selectedDuplicatePolicy = flash('old_import_dup') ?: 'skip';
+
+        $this->view('students/import', [
+            'title' => 'Importación Masiva de Estudiantes',
+            'courses' => Course::allActive(),
+            'selectedMode' => $selectedMode,
+            'selectedCourseId' => $selectedCourseId,
+            'selectedDuplicatePolicy' => $selectedDuplicatePolicy,
+            'importResult' => $importResult,
+            'error' => flash('error'),
+            'success' => flash('success'),
+        ]);
+    }
+
+    public function importStore(): void
+    {
+        require_any_role(['Administrador', 'Secretaria']);
+        verify_csrf();
+
+        $mode = ($_POST['modo_importacion'] ?? 'por_curso') === 'colegio' ? 'colegio' : 'por_curso';
+        $courseId = (int) ($_POST['id_curso'] ?? 0);
+        $duplicatePolicy = ($_POST['duplicados'] ?? 'skip') === 'update' ? 'update' : 'skip';
+
+        $preserve = static function () use ($mode, $courseId, $duplicatePolicy): void {
+            flash('old_import_mode', $mode);
+            flash('old_import_curso', (string) $courseId);
+            flash('old_import_dup', $duplicatePolicy);
+        };
+
+        if ($mode === 'por_curso' && $courseId <= 0) {
+            $preserve();
+            flash('error', 'Seleccione el curso de destino o cambie al modo Todo el Colegio.');
+            $this->redirect('/estudiantes/importar');
+        }
+
+        $file = $_FILES['archivo'] ?? null;
+        if (!$file || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $preserve();
+            flash('error', 'Seleccione un archivo Excel (.xlsx, .xls) o CSV (.csv) válido para importar.');
+            $this->redirect('/estudiantes/importar');
+        }
+
+        $ext = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
+        if (!in_array($ext, ['xlsx', 'xls', 'csv'], true)) {
+            $preserve();
+            flash('error', 'Formato no compatible. Suba un archivo .xlsx, .xls o .csv.');
+            $this->redirect('/estudiantes/importar');
+        }
+
+        try {
+            $parsed = self::parseUploadedSpreadsheet((string) $file['tmp_name'], $ext);
+            if (is_string($parsed)) {
+                $preserve();
+                flash('error', $parsed);
+                $this->redirect('/estudiantes/importar');
+            }
+
+            if (empty($parsed)) {
+                $preserve();
+                flash('error', 'El archivo no contiene filas de estudiantes para importar.');
+                $this->redirect('/estudiantes/importar');
+            }
+
+            $result = Student::importBatch($parsed, $courseId, $mode, $duplicatePolicy);
+            $preserve();
+            flash('import_result', (string) json_encode($result, JSON_UNESCAPED_UNICODE));
+
+            if ($result['created'] > 0 || $result['updated'] > 0) {
+                $parts = [];
+                if ($result['created'] > 0) {
+                    $parts[] = $result['created'] . ' registrados';
+                }
+                if ($result['updated'] > 0) {
+                    $parts[] = $result['updated'] . ' actualizados';
+                }
+                if ($result['skipped'] > 0) {
+                    $parts[] = $result['skipped'] . ' omitidos';
+                }
+                if (!empty($result['errors'])) {
+                    $parts[] = count($result['errors']) . ' con observaciones';
+                }
+                flash('success', 'Importación procesada: ' . implode(', ', $parts) . '.');
+            } elseif (!empty($result['errors'])) {
+                flash('error', 'No se importaron registros. Revise los errores detectados por fila.');
+            } else {
+                flash('success', 'Proceso completado: todos los registros ya existían (' . $result['skipped'] . ' omitidos).');
+            }
+        } catch (\Throwable $e) {
+            $preserve();
+            flash('error', 'Error al procesar el archivo: ' . $e->getMessage());
+        }
+
+        $this->redirect('/estudiantes/importar');
+    }
+
+    public function downloadTemplate(): void
+    {
+        require_any_role(['Administrador', 'Secretaria']);
+
+        $formato = ($_GET['formato'] ?? 'xlsx') === 'csv' ? 'csv' : 'xlsx';
+        $modo = ($_GET['modo'] ?? 'colegio') === 'por_curso' ? 'por_curso' : 'colegio';
+        $courses = Course::allActive();
+
+        $headers = [
+            'rude',
+            'nombres',
+            'apellido_paterno',
+            'apellido_materno',
+            'genero',
+            'ci',
+            'fecha_nacimiento',
+        ];
+        if ($modo === 'colegio') {
+            $headers[] = 'curso';
+        }
+        $headers = array_merge($headers, [
+            'pais',
+            'provincia_departamento',
+            'resp_nombres',
+            'resp_apellido_paterno',
+            'resp_apellido_materno',
+            'resp_ci',
+            'resp_parentesco',
+            'resp_celular',
+        ]);
+
+        $c1 = $courses[0]['nombre'] ?? 'Inicial 1° A';
+        $c2 = $courses[min(4, max(0, count($courses) - 1))]['nombre'] ?? 'Primaria 1° A';
+
+        $sample1 = ['RUDE20260001', 'Ana Lucia', 'Mamani', 'Quispe', 'Femenino', '9012345 LP', '15/03/2015'];
+        $sample2 = ['RUDE20260002', 'Mateo', 'Condori', 'Vargas', 'Masculino', '9012346 LP', '22/08/2013'];
+        if ($modo === 'colegio') {
+            $sample1[] = $c1;
+            $sample2[] = $c2;
+        }
+        $sample1 = array_merge($sample1, ['Bolivia', 'La Paz', 'Rosa', 'Quispe', 'Lima', '4512345 LP', 'Madre', '71234567']);
+        $sample2 = array_merge($sample2, ['Bolivia', 'Cochabamba', 'Luis', 'Condori', 'Pari', '4512346 CB', 'Padre', '72345678']);
+
+        if ($formato === 'csv') {
+            $filename = 'Plantilla_Estudiantes_' . ($modo === 'colegio' ? 'Colegio' : 'Curso') . '.csv';
+            header('Content-Type: text/csv; charset=UTF-8');
+            header('Content-Disposition: attachment; filename="' . $filename . '"');
+            header('Cache-Control: max-age=0');
+
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, $headers);
+            fputcsv($out, $sample1);
+            fputcsv($out, $sample2);
+            fclose($out);
+            exit;
+        }
+
+        $spreadsheet = new Spreadsheet();
+        $spreadsheet->getDefaultStyle()->getFont()->setName('Calibri')->setSize(10);
+
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Estudiantes');
+
+        $c = static fn(int $col, int $row): string => Coordinate::stringFromColumnIndex($col) . $row;
+        $requiredKeys = ['rude', 'nombres', 'apellido_paterno', 'curso'];
+
+        foreach ($headers as $idx => $h) {
+            $coord = $c($idx + 1, 1);
+            $sheet->setCellValue($coord, $h);
+            $isReq = in_array($h, $requiredKeys, true);
+            $sheet->getStyle($coord)->applyFromArray([
+                'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $isReq ? '1E3A8A' : '334155']],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            ]);
+            $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($idx + 1))->setWidth(max(16, strlen($h) + 5));
+        }
+        $sheet->getRowDimension(1)->setRowHeight(24);
+
+        foreach ([$sample1, $sample2] as $rIdx => $rowData) {
+            $rowNum = $rIdx + 2;
+            foreach ($rowData as $cIdx => $val) {
+                $sheet->setCellValueExplicit($c($cIdx + 1, $rowNum), (string) $val, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            }
+            $sheet->getRowDimension($rowNum)->setRowHeight(19);
+        }
+
+        $lastCol = Coordinate::stringFromColumnIndex(count($headers));
+        $sheet->getStyle("A1:{$lastCol}3")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+
+        // Sheet 2: Cursos Disponibles
+        $refSheet = $spreadsheet->createSheet();
+        $refSheet->setTitle('Cursos Disponibles');
+        $refHeaders = ['Nivel', 'Grado', 'Paralelo', 'Texto exacto para columna curso'];
+        foreach ($refHeaders as $idx => $h) {
+            $coord = $c($idx + 1, 1);
+            $refSheet->setCellValue($coord, $h);
+            $refSheet->getStyle($coord)->applyFromArray([
+                'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1E3A8A']],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            ]);
+        }
+        foreach ($courses as $idx => $course) {
+            $r = $idx + 2;
+            $refSheet->setCellValue("A{$r}", $course['nivel']);
+            $refSheet->setCellValue("B{$r}", (int) $course['grado']);
+            $refSheet->setCellValue("C{$r}", $course['paralelo']);
+            $refSheet->setCellValue("D{$r}", $course['nombre']);
+        }
+        foreach (['A' => 14, 'B' => 10, 'C' => 12, 'D' => 28] as $col => $w) {
+            $refSheet->getColumnDimension($col)->setWidth($w);
+        }
+
+        $spreadsheet->setActiveSheetIndex(0);
+        $filename = 'Plantilla_Estudiantes_' . ($modo === 'colegio' ? 'Colegio' : 'Curso') . '.xlsx';
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+
+        $writer = new Xlsx($spreadsheet);
+        $writer->save('php://output');
+        exit;
+    }
+
+    /**
+     * Parses an uploaded CSV/XLSX/XLS file into normalized row dictionaries with Excel row numbers.
+     *
+     * @return array<int, array{row_num: int, data: array<string, string>}>|string
+     */
+    public static function parseUploadedSpreadsheet(string $filePath, string $extension): array|string
+    {
+        if (!is_file($filePath)) {
+            return 'No se pudo leer el archivo subido.';
+        }
+
+        if ($extension === 'csv') {
+            $rawRows = self::readCsvRows($filePath);
+        } else {
+            $spreadsheet = IOFactory::load($filePath);
+            $rawRows = $spreadsheet->getActiveSheet()->toArray(null, true, false, false);
+        }
+
+        if (empty($rawRows)) {
+            return 'El archivo está vacío.';
+        }
+
+        // Locate header row (first non-empty row)
+        $headerRowIndex = null;
+        $rawHeaders = [];
+        foreach ($rawRows as $idx => $row) {
+            $nonEmpty = array_filter($row, static fn($v): bool => trim((string) ($v ?? '')) !== '');
+            if (!empty($nonEmpty)) {
+                $headerRowIndex = $idx;
+                $rawHeaders = $row;
+                break;
+            }
+        }
+
+        if ($headerRowIndex === null) {
+            return 'No se encontró una fila de encabezados válida en el archivo.';
+        }
+
+        $colMap = [];
+        foreach ($rawHeaders as $colIdx => $headerText) {
+            $canonical = self::mapImportHeader((string) ($headerText ?? ''));
+            if ($canonical !== null) {
+                $colMap[$colIdx] = $canonical;
+            }
+        }
+
+        if (!in_array('rude', $colMap, true) || !in_array('nombres', $colMap, true)) {
+            return 'El archivo debe incluir al menos las columnas "rude" y "nombres" (descargue la plantilla para ver el formato recomendado).';
+        }
+
+        $rows = [];
+        foreach ($rawRows as $idx => $rawRow) {
+            if ($idx <= $headerRowIndex) {
+                continue;
+            }
+
+            $assoc = [];
+            $hasAnyData = false;
+            foreach ($colMap as $colIdx => $fieldKey) {
+                $val = trim((string) ($rawRow[$colIdx] ?? ''));
+                if ($val !== '') {
+                    $hasAnyData = true;
+                }
+                if (!isset($assoc[$fieldKey]) || $assoc[$fieldKey] === '') {
+                    $assoc[$fieldKey] = $val;
+                }
+            }
+
+            if (!$hasAnyData) {
+                continue;
+            }
+
+            $rows[] = [
+                'row_num' => (int) $idx + 1,
+                'data' => $assoc,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @return array<int, array<int, string>>
+     */
+    private static function readCsvRows(string $filePath): array
+    {
+        $content = (string) file_get_contents($filePath);
+        if (str_starts_with($content, "\xEF\xBB\xBF")) {
+            $content = substr($content, 3);
+        }
+        if (!mb_check_encoding($content, 'UTF-8')) {
+            $content = mb_convert_encoding($content, 'UTF-8', 'Windows-1252,ISO-8859-1');
+        }
+
+        $firstLine = strtok($content, "\r\n") ?: '';
+        $commaCount = substr_count($firstLine, ',');
+        $semiCount = substr_count($firstLine, ';');
+        $tabCount = substr_count($firstLine, "\t");
+
+        $delimiter = ',';
+        if ($semiCount > $commaCount && $semiCount >= $tabCount) {
+            $delimiter = ';';
+        } elseif ($tabCount > $commaCount && $tabCount > $semiCount) {
+            $delimiter = "\t";
+        }
+
+        $stream = fopen('php://temp', 'r+');
+        fwrite($stream, $content);
+        rewind($stream);
+
+        $rows = [];
+        while (($data = fgetcsv($stream, 0, $delimiter)) !== false) {
+            $rows[] = $data;
+        }
+        fclose($stream);
+
+        return $rows;
+    }
+
+    private static function mapImportHeader(string $header): ?string
+    {
+        $norm = mb_strtolower(trim($header), 'UTF-8');
+        $norm = strtr($norm, [
+            'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u',
+            'ü' => 'u', 'ñ' => 'n', '°' => '', 'º' => '',
+        ]);
+        $norm = preg_replace('/[^a-z0-9]+/', '_', $norm) ?? '';
+        $norm = trim($norm, '_');
+
+        $aliases = [
+            'rude' => 'rude',
+            'codigo_rude' => 'rude',
+            'cod_rude' => 'rude',
+            'nombres' => 'nombres',
+            'nombre' => 'nombres',
+            'nombre_estudiante' => 'nombres',
+            'nombres_estudiante' => 'nombres',
+            'apellido_paterno' => 'apellido_paterno',
+            'paterno' => 'apellido_paterno',
+            'primer_apellido' => 'apellido_paterno',
+            'ap_paterno' => 'apellido_paterno',
+            'apellido_materno' => 'apellido_materno',
+            'materno' => 'apellido_materno',
+            'segundo_apellido' => 'apellido_materno',
+            'ap_materno' => 'apellido_materno',
+            'apellidos' => 'apellidos',
+            'genero' => 'genero',
+            'sexo' => 'genero',
+            'ci' => 'ci',
+            'cedula' => 'ci',
+            'carnet' => 'ci',
+            'ci_estudiante' => 'ci',
+            'fecha_nacimiento' => 'fecha_nacimiento',
+            'fecha_nac' => 'fecha_nacimiento',
+            'nacimiento' => 'fecha_nacimiento',
+            'f_nacimiento' => 'fecha_nacimiento',
+            'pais' => 'pais',
+            'provincia_departamento' => 'provincia_departamento',
+            'lugar_nacimiento' => 'provincia_departamento',
+            'procedencia' => 'provincia_departamento',
+            'curso' => 'curso',
+            'grado_paralelo' => 'curso',
+            'curso_asignado' => 'curso',
+            'nivel' => 'nivel',
+            'nivel_educativo' => 'nivel',
+            'grado' => 'grado',
+            'anio_escolaridad' => 'grado',
+            'paralelo' => 'paralelo',
+            'seccion' => 'paralelo',
+            'resp_nombres' => 'resp_nombres',
+            'tutor_nombres' => 'resp_nombres',
+            'apoderado_nombres' => 'resp_nombres',
+            'nombre_tutor' => 'resp_nombres',
+            'nombres_tutor' => 'resp_nombres',
+            'nombre_responsable' => 'resp_nombres',
+            'responsable_nombres' => 'resp_nombres',
+            'resp_apellido_paterno' => 'resp_apellido_paterno',
+            'tutor_paterno' => 'resp_apellido_paterno',
+            'apoderado_paterno' => 'resp_apellido_paterno',
+            'responsable_paterno' => 'resp_apellido_paterno',
+            'paterno_tutor' => 'resp_apellido_paterno',
+            'resp_apellido_materno' => 'resp_apellido_materno',
+            'tutor_materno' => 'resp_apellido_materno',
+            'apoderado_materno' => 'resp_apellido_materno',
+            'responsable_materno' => 'resp_apellido_materno',
+            'materno_tutor' => 'resp_apellido_materno',
+            'resp_ci' => 'resp_ci',
+            'ci_tutor' => 'resp_ci',
+            'ci_responsable' => 'resp_ci',
+            'tutor_ci' => 'resp_ci',
+            'responsable_ci' => 'resp_ci',
+            'apoderado_ci' => 'resp_ci',
+            'resp_parentesco' => 'resp_parentesco',
+            'parentesco' => 'resp_parentesco',
+            'parentesco_tutor' => 'resp_parentesco',
+            'resp_celular' => 'resp_celular',
+            'celular_tutor' => 'resp_celular',
+            'telefono_tutor' => 'resp_celular',
+            'celular_responsable' => 'resp_celular',
+            'celular' => 'resp_celular',
+            'resp_direccion' => 'resp_direccion',
+            'direccion' => 'resp_direccion',
+            'direccion_tutor' => 'resp_direccion',
+            'domicilio' => 'resp_direccion',
+            'dir_zona' => 'dir_zona',
+            'zona' => 'dir_zona',
+            'dir_departamento' => 'dir_departamento',
+            'departamento' => 'dir_departamento',
+            'dir_municipio' => 'dir_municipio',
+            'municipio' => 'dir_municipio',
+            'dir_celular' => 'dir_celular',
+        ];
+
+        return $aliases[$norm] ?? null;
     }
 
     private function validatedData(): array|string

@@ -78,6 +78,9 @@ $router->post('/asesores-cursos/unassign', [CourseAdvisorController::class, 'una
 $router->get('/estudiantes', [StudentController::class, 'index']);
 $router->get('/estudiantes/create', [StudentController::class, 'create']);
 $router->post('/estudiantes/store', [StudentController::class, 'store']);
+$router->get('/estudiantes/importar', [StudentController::class, 'importForm']);
+$router->post('/estudiantes/importar', [StudentController::class, 'importStore']);
+$router->get('/estudiantes/plantilla', [StudentController::class, 'downloadTemplate']);
 $router->get('/estudiantes/show', [StudentController::class, 'show']);
 $router->get('/estudiantes/historial-pdf', [StudentController::class, 'historialPdf']);
 $router->post('/estudiantes/update-dificultades', [StudentController::class, 'updateDificultades']);

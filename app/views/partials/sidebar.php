@@ -35,8 +35,16 @@
                         <ul class="nav flex-column">
                             <?php foreach ($section['links'] as $link): ?>
                                 <li>
+                                    <?php $shortcut = $link['shortcut'] ?? null; ?>
                                     <a class="nav-link <?= ($link['active'] ?? false) ? 'active' : '' ?>"
-                                       href="<?= e(base_url($link['url'])) ?>">
+                                       href="<?= e(base_url($link['url'])) ?>"
+                                       <?php if ($shortcut): ?>
+                                           data-area-shortcut="<?= e($shortcut) ?>"
+                                           data-bs-toggle="tooltip"
+                                           data-bs-placement="right"
+                                           data-bs-trigger="hover"
+                                           title="<?= e('Ir a ' . $link['label'] . ' (' . $shortcut . ')') ?>"
+                                       <?php endif; ?>>
                                         <span class="feather"><?= \App\Helpers\SidebarHelper::icon($link['icon'] ?? '') ?></span>
                                         <span class="nav-label"><?= e($link['label']) ?></span>
                                     </a>
