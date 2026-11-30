@@ -1,9 +1,20 @@
 <nav id="sidebarMenu" class="sidebar p-0" :class="{ collapsed: collapsed }">
     <div class="sidebar-wrapper">
         <!-- Header -->
+        <?php
+        $sidebarLogoPath = BASE_PATH . '/public/assets/img/info1.png';
+        $sidebarLogoVer = is_file($sidebarLogoPath) ? (string) filemtime($sidebarLogoPath) : '3.0';
+        ?>
         <div class="sidebar-brand">
-            <span class="logo-icon">E</span>
-            <span class="brand-text">EDUFILE</span>
+            <a href="<?= e(base_url('/dashboard')) ?>" class="sidebar-brand-link" title="Ir al panel principal">
+                <span class="logo-icon logo-icon-img">
+                    <img src="<?= e(base_url('/assets/img/info1.png?v=' . $sidebarLogoVer)) ?>" alt="EduFile" class="sidebar-logo-img">
+                </span>
+                <span class="brand-text">
+                    <span class="brand-title">EDUFILE</span>
+                    <small class="brand-subtitle">Gestión Académica</small>
+                </span>
+            </a>
             <button class="sidebar-toggle-btn" @click="toggle()" title="Colapsar/Expandir sidebar">
                 <span x-cloak x-show="!collapsed">&times;</span>
                 <span x-cloak x-show="collapsed">&#9776;</span>
@@ -24,8 +35,16 @@
                         <ul class="nav flex-column">
                             <?php foreach ($section['links'] as $link): ?>
                                 <li>
+                                    <?php $shortcut = $link['shortcut'] ?? null; ?>
                                     <a class="nav-link <?= ($link['active'] ?? false) ? 'active' : '' ?>"
-                                       href="<?= e(base_url($link['url'])) ?>">
+                                       href="<?= e(base_url($link['url'])) ?>"
+                                       <?php if ($shortcut): ?>
+                                           data-area-shortcut="<?= e($shortcut) ?>"
+                                           data-bs-toggle="tooltip"
+                                           data-bs-placement="right"
+                                           data-bs-trigger="hover"
+                                           title="<?= e('Ir a ' . $link['label'] . ' (' . $shortcut . ')') ?>"
+                                       <?php endif; ?>>
                                         <span class="feather"><?= \App\Helpers\SidebarHelper::icon($link['icon'] ?? '') ?></span>
                                         <span class="nav-label"><?= e($link['label']) ?></span>
                                     </a>

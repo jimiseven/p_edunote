@@ -43,7 +43,7 @@ class TeacherAssignmentController extends Controller
         require_any_role(['Administrador', 'Secretaria']);
         verify_csrf();
 
-        $data = $this->validatedData();
+        $data = $this->validatedData(true);
         if (is_string($data)) {
             flash('error', $data);
             $this->redirect('/docentes-asignaciones/create');
@@ -120,15 +120,20 @@ class TeacherAssignmentController extends Controller
         ]);
     }
 
-    private function validatedData(): array|string
+    private function validatedData(bool $isCreate = false): array|string
     {
         $data = [
             'id_personal' => (int) ($_POST['id_personal'] ?? 0),
             'id_curso_materia' => (int) ($_POST['id_curso_materia'] ?? 0),
             'id_gestion' => (int) ($_POST['id_gestion'] ?? 0),
-            'estado' => ($_POST['estado'] ?? 'activo') === 'activo' ? 'activo' : 'inactivo',
-            'estado_carga' => ($_POST['estado_carga'] ?? 'FALTA') === 'CARGADO' ? 'CARGADO' : 'FALTA',
+            'estado' => $isCreate
+                ? 'activo'
+                : (($_POST['estado'] ?? 'activo') === 'activo' ? 'activo' : 'inactivo'),
         ];
+
+        if ($isCreate) {
+            $data['estado_carga'] = 'FALTA';
+        }
 
         if ($data['id_personal'] <= 0) {
             return 'Seleccione un docente.';

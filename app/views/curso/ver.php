@@ -52,30 +52,29 @@ $backUrl = match($course['nivel'] ?? '') {
 
 <?php if (!$esInicial): ?>
     <?php
-    $totalSubjects = count(array_filter($subjects, fn($s) => !$s['es_extra'] && !$s['es_submateria']));
-    $aprobados = 0; $reprobados = 0;
-    foreach ($students as $st) {
-        $idMat = (int) $st['id_matricula'];
-        $s = 0; $c = 0;
-        foreach ($subjects as $sub) {
-            $n = array_filter([
-                $grades[$idMat][$sub['id_materia']][1] ?? '',
-                $grades[$idMat][$sub['id_materia']][2] ?? '',
-                $grades[$idMat][$sub['id_materia']][3] ?? ''
-            ], fn($v) => is_numeric($v));
-            $p = count($n) > 0 ? array_sum($n) / count($n) : 0;
-            if ($p > 0 && !$sub['es_extra'] && !$sub['es_submateria']) { $s += $p; $c++; }
-        }
-        $pg = $c > 0 ? $s / $c : 0;
-        if ($pg >= 51) $aprobados++; elseif ($pg > 0) $reprobados++;
-    }
+    $evaluation ??= \App\Models\CourseView::evaluateCourseGrades($subjects, $students, $grades, $trimestres);
+    $totalSubjects = $evaluation['total_subjects'];
+    $aprobados = $evaluation['aprobados'];
+    $reprobados = $evaluation['reprobados'];
+    $sinNotas = $evaluation['sin_notas'];
     ?>
-<div class="d-flex flex-wrap align-items-center gap-3 mb-3 small">
-    <span class="fw-semibold" style="color:var(--bs-emphasis-color);">📚 <?= $totalSubjects ?> Materias</span>
-    <span class="fw-semibold" style="color:var(--bs-emphasis-color);">👥 <?= count($students) ?> Alumnos</span>
-    <span class="fw-semibold" style="color:var(--bs-success-text);">✅ <?= $aprobados ?> Aprobados</span>
-    <span class="fw-semibold" style="color:var(--bs-danger-text);">❌ <?= $reprobados ?> Reprobados</span>
-    <span class="fw-semibold" style="color:var(--bs-primary-text);">📊 <?= round(($aprobados / max(count($students),1)) * 100, 1) ?>% Aprobación</span>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 small">
+    <div class="d-flex flex-wrap align-items-center gap-3">
+        <span class="fw-semibold" style="color:var(--bs-emphasis-color);">📚 <?= $totalSubjects ?> Materias</span>
+        <span class="fw-semibold" style="color:var(--bs-emphasis-color);">👥 <?= count($students) ?> Alumnos</span>
+        <span class="fw-semibold" style="color:var(--bs-success-text);">✅ <?= $aprobados ?> Aprobados</span>
+        <span class="fw-semibold" style="color:var(--bs-danger-text);">❌ <?= $reprobados ?> Reprobados</span>
+        <?php if ($sinNotas > 0): ?>
+            <span class="fw-semibold text-muted">⏳ <?= $sinNotas ?> Sin notas</span>
+        <?php endif; ?>
+        <span class="fw-semibold" style="color:var(--bs-primary-text);">📊 <?= $evaluation['porcentaje_aprobacion'] ?>% Aprobación</span>
+        <?php if ($evaluation['promedio_curso'] !== null): ?>
+            <span class="fw-semibold text-secondary">📈 Prom. Curso: <?= number_format((float) $evaluation['promedio_curso'], 2) ?></span>
+        <?php endif; ?>
+    </div>
+    <span class="badge badge-subtle-secondary fw-normal px-2 py-1">
+        Criterio: Reprobado con ≥ 1 materia &lt; 51 (≤ 50) · P. Gral informativo
+    </span>
 </div>
 <?php endif; ?>
 
@@ -90,7 +89,8 @@ $backUrl = match($course['nivel'] ?? '') {
                         <th colspan="<?= $esInicial ? count($trimestres) : 4 ?>" class="text-center" style="background:var(--table-header-bg);color:var(--main-text);min-width:<?= $esInicial ? count($trimestres)*45 : 180 ?>px;"><?= e($sub['nombre']) ?></th>
                     <?php endforeach; ?>
                     <?php if (!$esInicial): ?>
-                        <th class="text-center" style="background:var(--table-header-bg);color:var(--main-text);min-width:55px;">P. Gral</th>
+                        <th class="text-center" style="background:var(--table-header-bg);color:var(--main-text);min-width:65px;">P. Gral</th>
+                        <th class="text-center" style="background:var(--table-header-bg);color:var(--main-text);min-width:125px;">Estado</th>
                     <?php endif; ?>
                 </tr>
                 <tr>
@@ -109,6 +109,7 @@ $backUrl = match($course['nivel'] ?? '') {
                             <th class="text-center text-secondary fw-normal" style="font-size:0.73rem;background:var(--table-subheader-bg);">T3</th>
                             <th class="text-center fw-semibold text-secondary" style="font-size:0.73rem;background:var(--bs-warning-bg-subtle);">Prom</th>
                         <?php endforeach; ?>
+                        <th style="background:var(--table-subheader-bg);"></th>
                         <th style="background:var(--table-subheader-bg);"></th>
                     <?php endif; ?>
                 </tr>
@@ -135,32 +136,54 @@ $backUrl = match($course['nivel'] ?? '') {
                         <?php endforeach; ?>
                     <?php else: ?>
                         <?php
-                        $sumProm = 0; $cntProm = 0;
+                        $stEval = $evaluation['students'][$idMat] ?? null;
                         foreach ($subjects as $sub):
-                            $nn = [];
-                            for ($t=1;$t<=3;$t++) $nn[$t] = $grades[$idMat][$sub['id_materia']][$t] ?? '';
-                            $valid = array_filter($nn, fn($v) => is_numeric($v));
-                            $prom = count($valid) > 0 ? number_format(array_sum($valid) / count($valid), 2) : '';
-                            if ($prom !== '' && !$sub['es_extra'] && !$sub['es_submateria']) {
-                                $sumProm += (float)$prom; $cntProm++;
-                            }
+                            $subEval = $stEval['subjects'][(int) $sub['id_materia']] ?? null;
+                            $nn = $subEval['trimestres'] ?? [1 => '', 2 => '', 3 => ''];
+                            $prom = $subEval['promedio'] ?? null;
                         ?>
                             <td class="text-center"><?= is_numeric($nn[1]) ? '<span class="badge rounded-pill '.($nn[1]>=51?'bg-success-subtle text-success':'bg-danger-subtle text-danger').' px-2 fw-medium">'.((int)$nn[1]==$nn[1]?(int)$nn[1]:$nn[1]).'</span>' : '<span class="text-muted">--</span>' ?></td>
                             <td class="text-center"><?= is_numeric($nn[2]) ? '<span class="badge rounded-pill '.($nn[2]>=51?'bg-success-subtle text-success':'bg-danger-subtle text-danger').' px-2 fw-medium">'.((int)$nn[2]==$nn[2]?(int)$nn[2]:$nn[2]).'</span>' : '<span class="text-muted">--</span>' ?></td>
                             <td class="text-center"><?= is_numeric($nn[3]) ? '<span class="badge rounded-pill '.($nn[3]>=51?'bg-success-subtle text-success':'bg-danger-subtle text-danger').' px-2 fw-medium">'.((int)$nn[3]==$nn[3]?(int)$nn[3]:$nn[3]).'</span>' : '<span class="text-muted">--</span>' ?></td>
                             <td class="text-center fw-semibold" style="background:var(--bs-warning-bg-subtle);">
-                                <?php if (is_numeric($prom)): ?>
-                                    <span class="badge rounded-pill <?= $prom >= 51 ? 'bg-success text-white' : 'bg-danger text-white' ?> px-2 fw-bold"><?= $prom ?></span>
+                                <?php if ($prom !== null): ?>
+                                    <span class="badge rounded-pill <?= $prom >= 51 ? 'bg-success text-white' : 'bg-danger text-white' ?> px-2 fw-bold"><?= number_format((float) $prom, 2) ?></span>
                                 <?php else: ?>
                                     <span class="text-muted">--</span>
                                 <?php endif; ?>
                             </td>
                         <?php endforeach; ?>
+                        <?php
+                        $promGral = $stEval['promedio_general'] ?? null;
+                        $estado = $stEval['estado'] ?? 'SIN_NOTAS';
+                        $reprobadasList = $stEval['materias_reprobadas'] ?? [];
+                        ?>
                         <td class="text-center fw-bold">
-                            <?php $promGral = $cntProm > 0 ? number_format($sumProm / $cntProm, 2) : '--'; ?>
-                            <?php if (is_numeric($promGral)): ?>
-                                <span class="badge rounded-pill px-2 py-1 fw-bold <?= $promGral >= 51 ? 'bg-success text-white' : 'bg-danger text-white' ?>"><?= $promGral ?></span>
-                            <?php else: ?>--<?php endif; ?>
+                            <?php if ($promGral !== null): ?>
+                                <span class="badge rounded-pill px-2 py-1 fw-bold <?= $promGral >= 51 ? 'badge-subtle-primary' : 'badge-subtle-danger' ?>"><?= number_format((float) $promGral, 2) ?></span>
+                            <?php else: ?>
+                                <span class="text-muted">--</span>
+                            <?php endif; ?>
+                        </td>
+                        <td class="text-center">
+                            <?php if ($estado === 'APROBADO'): ?>
+                                <span class="badge rounded-pill bg-success text-white px-2 py-1 fw-semibold">Aprobado</span>
+                            <?php elseif ($estado === 'REPROBADO'): ?>
+                                <?php
+                                $failedNames = array_map(
+                                    static fn(array $m): string => ($m['abreviatura'] !== '' ? $m['abreviatura'] : $m['nombre']) . ' (' . number_format($m['promedio'], 2) . ')',
+                                    $reprobadasList
+                                );
+                                $tooltip = 'Reprobadas: ' . implode(', ', $failedNames);
+                                ?>
+                                <span class="badge rounded-pill bg-danger text-white px-2 py-1 fw-semibold"
+                                      data-bs-toggle="tooltip"
+                                      title="<?= e($tooltip) ?>">
+                                    Reprobado (<?= count($reprobadasList) ?> mat.)
+                                </span>
+                            <?php else: ?>
+                                <span class="badge rounded-pill badge-subtle-secondary px-2 py-1">Sin notas</span>
+                            <?php endif; ?>
                         </td>
                     <?php endif; ?>
                 </tr>

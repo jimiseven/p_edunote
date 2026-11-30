@@ -59,6 +59,137 @@ class CourseSubject
         ]);
     }
 
+    /**
+     * Returns existing subject assignments keyed by course ID and subject ID.
+     *
+     * @return array<int, array<int, int>>
+     */
+    public static function assignedMapByCourse(): array
+    {
+        $rows = Database::connection()
+            ->query('SELECT id_curso, id_materia, estado FROM curso_materia')
+            ->fetchAll();
+
+        $map = [];
+        foreach ($rows as $row) {
+            $courseId = (int) $row['id_curso'];
+            $subjectId = (int) $row['id_materia'];
+            $map[$courseId][$subjectId] = (int) $row['estado'];
+        }
+
+        return $map;
+    }
+
+    public static function activeCourseExists(int $courseId): bool
+    {
+        if ($courseId <= 0) {
+            return false;
+        }
+
+        $stmt = Database::connection()->prepare('SELECT 1 FROM cursos WHERE id_curso = ? AND estado = 1 LIMIT 1');
+        $stmt->execute([$courseId]);
+
+        return (bool) $stmt->fetchColumn();
+    }
+
+    /**
+     * Normalizes an array of IDs to unique positive integers.
+     *
+     * @param array<int|string> $ids
+     * @return int[]
+     */
+    public static function normalizeIds(array $ids): array
+    {
+        return array_values(array_unique(array_filter(
+            array_map('intval', $ids),
+            static fn (int $id): bool => $id > 0
+        )));
+    }
+
+    /**
+     * Filters a list of subject IDs down to unique, active subjects in the database.
+     *
+     * @param array<int|string> $subjectIds
+     * @return int[]
+     */
+    public static function filterActiveSubjectIds(array $subjectIds): array
+    {
+        $normalized = self::normalizeIds($subjectIds);
+
+        if (empty($normalized)) {
+            return [];
+        }
+
+        $placeholders = implode(', ', array_fill(0, count($normalized), '?'));
+        $stmt = Database::connection()->prepare(
+            "SELECT id_materia FROM materias WHERE estado = 1 AND id_materia IN ($placeholders)"
+        );
+        $stmt->execute($normalized);
+
+        $activeSet = array_flip(array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN)));
+
+        return array_values(array_filter(
+            $normalized,
+            static fn (int $id): bool => isset($activeSet[$id])
+        ));
+    }
+
+    /**
+     * Assigns multiple subjects to a single course inside a transaction, skipping duplicates.
+     *
+     * @param int[] $subjectIds
+     * @return array{inserted: int, skipped: int}
+     */
+    public static function assignMany(int $courseId, array $subjectIds, int $estado): array
+    {
+        $subjectIds = self::normalizeIds($subjectIds);
+
+        if ($courseId <= 0 || empty($subjectIds)) {
+            return ['inserted' => 0, 'skipped' => 0];
+        }
+
+        $pdo = Database::connection();
+        $pdo->beginTransaction();
+
+        try {
+            $stmtExisting = $pdo->prepare('SELECT id_materia FROM curso_materia WHERE id_curso = ?');
+            $stmtExisting->execute([$courseId]);
+            $existingMap = array_flip(array_map('intval', $stmtExisting->fetchAll(\PDO::FETCH_COLUMN)));
+
+            $toInsert = array_values(array_filter(
+                $subjectIds,
+                static fn (int $subjectId): bool => !isset($existingMap[$subjectId])
+            ));
+
+            $skipped = count($subjectIds) - count($toInsert);
+
+            if (!empty($toInsert)) {
+                $stmtInsert = $pdo->prepare(
+                    'INSERT INTO curso_materia (id_curso, id_materia, estado) VALUES (:id_curso, :id_materia, :estado)'
+                );
+                foreach ($toInsert as $subjectId) {
+                    $stmtInsert->execute([
+                        'id_curso' => $courseId,
+                        'id_materia' => $subjectId,
+                        'estado' => $estado,
+                    ]);
+                }
+            }
+
+            $pdo->commit();
+
+            return [
+                'inserted' => count($toInsert),
+                'skipped' => $skipped,
+            ];
+        } catch (\Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
     public static function update(int $id, array $data): void
     {
         $stmt = Database::connection()->prepare(

@@ -604,6 +604,164 @@ class Finance
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Fetches student payment rows for every course in the activity scope, keyed by id_curso.
+     *
+     * @return array<int, array<int, array<string, mixed>>>
+     */
+    public static function allCoursesPayments(int $idActividad): array
+    {
+        $act = self::findActivity($idActividad);
+        if (!$act) {
+            return [];
+        }
+
+        $scopeIds = self::resolveScopeCourseIds($act, $act['cursos'] ?? []);
+        if ($scopeIds !== null && empty($scopeIds)) {
+            return [];
+        }
+
+        $sql = "SELECT m.id_curso, m.id_matricula, e.id_estudiante, e.nombres, e.apellido_paterno, e.apellido_materno,
+                       e.ci, e.rude,
+                       fc.id_cobro, fc.monto_pagado, fc.estado AS pago_estado, fc.metodo_pago,
+                       fc.numero_recibo, fc.observacion, fc.fecha_pago,
+                       CONCAT_WS(' ', p.nombres, p.apellidos) AS registrado_por
+                FROM matriculas m
+                INNER JOIN cursos c ON c.id_curso = m.id_curso AND c.estado = 1
+                INNER JOIN estudiantes e ON e.id_estudiante = m.id_estudiante
+                LEFT JOIN finanzas_cobros fc ON fc.id_matricula = m.id_matricula AND fc.id_actividad = ?
+                LEFT JOIN usuarios u ON u.id_usuario = fc.id_usuario_registro
+                LEFT JOIN personal p ON p.id_personal = u.id_personal
+                WHERE m.id_gestion = ?
+                  AND m.estado = 'activo'
+                  AND m.deleted_at IS NULL
+                  AND e.deleted_at IS NULL";
+
+        $params = [$idActividad, (int) $act['id_gestion']];
+        if ($scopeIds !== null) {
+            $ph = implode(',', array_fill(0, count($scopeIds), '?'));
+            $sql .= " AND m.id_curso IN ($ph)";
+            $params = array_merge($params, $scopeIds);
+        }
+
+        $sql .= " ORDER BY FIELD(c.nivel, 'Inicial', 'Primaria', 'Secundaria'), c.grado, c.paralelo,
+                           e.apellido_paterno ASC, e.apellido_materno ASC, e.nombres ASC";
+
+        $stmt = Database::connection()->prepare($sql);
+        $stmt->execute($params);
+
+        $grouped = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $grouped[(int) $row['id_curso']][] = $row;
+        }
+
+        return $grouped;
+    }
+
+    /**
+     * Partitions a course's student payments into Pagados, Faltan (Pendientes/Parciales), and Exentos.
+     *
+     * @param array<int, array<string, mixed>> $payments
+     * @return array{
+     *     pagados: array<int, array<string, mixed>>,
+     *     faltan: array<int, array<string, mixed>>,
+     *     exentos: array<int, array<string, mixed>>,
+     *     summary: array{
+     *         total_estudiantes: int,
+     *         pagados_count: int,
+     *         parciales_count: int,
+     *         pendientes_count: int,
+     *         faltan_count: int,
+     *         exentos_count: int,
+     *         monto_esperado: float,
+     *         monto_recaudado: float,
+     *         saldo_pendiente: float,
+     *         porcentaje: float,
+     *         por_metodo: array{efectivo: float, qr: float, transferencia: float, otro: float}
+     *     }
+     * }
+     */
+    public static function partitionCoursePayments(array $payments, float $montoUnitario): array
+    {
+        $pagados = [];
+        $faltan = [];
+        $exentos = [];
+
+        $parcialesCount = 0;
+        $pendientesCount = 0;
+        $montoRecaudado = 0.0;
+        $porMetodo = [
+            'efectivo' => 0.0,
+            'qr' => 0.0,
+            'transferencia' => 0.0,
+            'otro' => 0.0,
+        ];
+
+        foreach ($payments as $p) {
+            $estado = (string) ($p['pago_estado'] ?? 'pendiente');
+            $montoPagado = round((float) ($p['monto_pagado'] ?? 0), 2);
+            $metodo = (string) ($p['metodo_pago'] ?? 'efectivo');
+
+            if ($estado === 'exento') {
+                $p['saldo_pendiente'] = 0.0;
+                $p['estado_normalizado'] = 'exento';
+                $exentos[] = $p;
+                continue;
+            }
+
+            $montoRecaudado += $montoPagado;
+            if ($montoPagado > 0) {
+                $methodKey = array_key_exists($metodo, $porMetodo) ? $metodo : 'otro';
+                $porMetodo[$methodKey] += $montoPagado;
+            }
+
+            if ($estado === 'pagado') {
+                $p['saldo_pendiente'] = 0.0;
+                $p['estado_normalizado'] = 'pagado';
+                $pagados[] = $p;
+            } else {
+                $saldo = $montoUnitario > 0 ? max(0.0, round($montoUnitario - $montoPagado, 2)) : 0.0;
+                $p['saldo_pendiente'] = $saldo;
+                if ($estado === 'parcial' || $montoPagado > 0) {
+                    $p['estado_normalizado'] = 'parcial';
+                    $parcialesCount++;
+                } else {
+                    $p['estado_normalizado'] = 'pendiente';
+                    $pendientesCount++;
+                }
+                $faltan[] = $p;
+            }
+        }
+
+        $totalEst = count($payments);
+        $exentosCount = count($exentos);
+        $pagadosCount = count($pagados);
+        $faltanCount = count($faltan);
+        $montoEsperado = round(max(0, $totalEst - $exentosCount) * $montoUnitario, 2);
+        $montoRecaudado = round($montoRecaudado, 2);
+        $saldoPendiente = round(max(0.0, $montoEsperado - $montoRecaudado), 2);
+        $porcentaje = $montoEsperado > 0 ? min(100.0, round(($montoRecaudado / $montoEsperado) * 100, 1)) : 0.0;
+
+        return [
+            'pagados' => $pagados,
+            'faltan' => $faltan,
+            'exentos' => $exentos,
+            'summary' => [
+                'total_estudiantes' => $totalEst,
+                'pagados_count' => $pagadosCount,
+                'parciales_count' => $parcialesCount,
+                'pendientes_count' => $pendientesCount,
+                'faltan_count' => $faltanCount,
+                'exentos_count' => $exentosCount,
+                'monto_esperado' => $montoEsperado,
+                'monto_recaudado' => $montoRecaudado,
+                'saldo_pendiente' => $saldoPendiente,
+                'porcentaje' => $porcentaje,
+                'por_metodo' => array_map(static fn(float $v): float => round($v, 2), $porMetodo),
+            ],
+        ];
+    }
+
     public static function saveCoursePayments(int $idActividad, int $idCurso, int $userId, array $rows): void
     {
         $act = self::findActivity($idActividad);

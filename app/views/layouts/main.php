@@ -192,6 +192,84 @@
                 new bootstrap.Tooltip(el, { container: 'body' });
             });
         }
+
+        // Atajos de teclado globales (búsqueda, acciones rápidas y áreas del sidebar)
+        document.addEventListener('keydown', function (e) {
+            if (e.ctrlKey || e.metaKey) {
+                return;
+            }
+
+            var target = e.target;
+            var tagName = target && target.tagName ? target.tagName.toUpperCase() : '';
+            var isEditable = !!(target && (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || target.isContentEditable));
+            var hasOpenModal = !!document.querySelector('.modal.show');
+            var searchInput = document.querySelector('[data-shortcut-search], input[name="search"]');
+            var clearBtn = document.querySelector('[data-shortcut-clear], a.btn-search-reset');
+            var key = (e.key || '').toLowerCase();
+
+            // Enfocar barra de búsqueda: / (fuera de campos editables) o Alt+B
+            if ((!e.altKey && !e.shiftKey && e.key === '/' && !isEditable && !hasOpenModal) ||
+                (e.altKey && !e.shiftKey && key === 'b')) {
+                if (searchInput) {
+                    e.preventDefault();
+                    searchInput.focus();
+                    if (typeof searchInput.select === 'function') {
+                        searchInput.select();
+                    }
+                }
+                return;
+            }
+
+            // Limpiar búsqueda: Alt+L o Esc (si no hay modal abierto)
+            if ((e.altKey && !e.shiftKey && key === 'l') || (!e.altKey && e.key === 'Escape' && !hasOpenModal)) {
+                if (clearBtn && (e.altKey || document.activeElement === searchInput || !isEditable)) {
+                    e.preventDefault();
+                    clearBtn.click();
+                    return;
+                }
+                if (searchInput && document.activeElement === searchInput && searchInput.value !== '') {
+                    e.preventDefault();
+                    searchInput.value = '';
+                    return;
+                }
+                if (e.key === 'Escape' && searchInput && document.activeElement === searchInput) {
+                    searchInput.blur();
+                }
+                return;
+            }
+
+            if (!e.altKey || e.shiftKey || hasOpenModal) {
+                return;
+            }
+
+            // Acciones rápidas de página: Alt+N (Nuevo) y Alt+I (Importar)
+            if (key === 'n') {
+                var newBtn = document.querySelector('[data-shortcut-new]');
+                if (newBtn) {
+                    e.preventDefault();
+                    newBtn.click();
+                }
+                return;
+            }
+
+            if (key === 'i') {
+                var importBtn = document.querySelector('[data-shortcut-import]');
+                if (importBtn) {
+                    e.preventDefault();
+                    importBtn.click();
+                }
+                return;
+            }
+
+            // Navegación rápida a áreas del sidebar: Alt+1 .. Alt+8
+            if (/^[1-8]$/.test(key)) {
+                var areaLink = document.querySelector('[data-area-shortcut="Alt+' + key + '"]');
+                if (areaLink) {
+                    e.preventDefault();
+                    areaLink.click();
+                }
+            }
+        });
     });
     </script>
 </body>

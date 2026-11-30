@@ -56,20 +56,15 @@ $action = $isEdit ? base_url('/docentes-asignaciones/update') : base_url('/docen
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-md-6">
-                <label class="form-label small fw-medium text-secondary">Estado</label>
-                <select name="estado" class="form-select">
-                    <option value="activo" <?= ($assignment['estado'] ?? 'activo') === 'activo' ? 'selected' : '' ?>>Activo</option>
-                    <option value="inactivo" <?= ($assignment['estado'] ?? '') === 'inactivo' ? 'selected' : '' ?>>Inactivo</option>
-                </select>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label small fw-medium text-secondary">Estado de carga</label>
-                <select name="estado_carga" class="form-select">
-                    <option value="FALTA" <?= ($assignment['estado_carga'] ?? 'FALTA') === 'FALTA' ? 'selected' : '' ?>>FALTA</option>
-                    <option value="CARGADO" <?= ($assignment['estado_carga'] ?? '') === 'CARGADO' ? 'selected' : '' ?>>CARGADO</option>
-                </select>
-            </div>
+            <?php if ($isEdit): ?>
+                <div class="col-md-4">
+                    <label class="form-label small fw-medium text-secondary">Estado</label>
+                    <select name="estado" class="form-select">
+                        <option value="activo" <?= ($assignment['estado'] ?? 'activo') === 'activo' ? 'selected' : '' ?>>Activo</option>
+                        <option value="inactivo" <?= ($assignment['estado'] ?? '') === 'inactivo' ? 'selected' : '' ?>>Inactivo</option>
+                    </select>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
     <div class="card-footer d-flex justify-content-between align-items-center">

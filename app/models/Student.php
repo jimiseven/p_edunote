@@ -24,9 +24,27 @@ class Student
 
         $params = [];
         if ($search !== '') {
-            $sql .= " AND (e.rude LIKE ? OR e.ci LIKE ? OR e.nombres LIKE ? OR e.apellido_paterno LIKE ? OR e.apellido_materno LIKE ? OR r.nombres LIKE ? OR r.ci LIKE ?)";
-            $searchVal = '%' . $search . '%';
-            $params = [$searchVal, $searchVal, $searchVal, $searchVal, $searchVal, $searchVal, $searchVal];
+            $tokens = preg_split('/\s+/u', trim($search), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $tokens = array_slice($tokens, 0, 8);
+            $courseExpr = "CONCAT_WS(' ', c.nivel, c.grado, CONCAT(c.grado, '°'), c.paralelo)";
+
+            foreach ($tokens as $token) {
+                $escaped = addcslashes($token, '\\%_');
+                $like = '%' . $escaped . '%';
+                $sql .= " AND (
+                    e.rude LIKE ?
+                    OR e.ci LIKE ?
+                    OR e.nombres LIKE ?
+                    OR e.apellido_paterno LIKE ?
+                    OR e.apellido_materno LIKE ?
+                    OR r.nombres LIKE ?
+                    OR r.apellido_paterno LIKE ?
+                    OR r.apellido_materno LIKE ?
+                    OR r.ci LIKE ?
+                    OR {$courseExpr} LIKE ?
+                )";
+                array_push($params, $like, $like, $like, $like, $like, $like, $like, $like, $like, $like);
+            }
         }
 
         $sql .= ' ORDER BY e.apellido_paterno ASC, e.apellido_materno ASC, e.nombres ASC';
@@ -285,7 +303,7 @@ class Student
                 }
 
                 $present = array_filter($vals, static fn($v) => $v !== null);
-                $avg = (!$esInicial && count($present) > 0) ? (array_sum($present) / count($present)) : null;
+                $avg = (!$esInicial && count($present) > 0) ? round(array_sum($present) / count($present), 2) : null;
 
                 $r['notas'] = $vals;
                 $r['comentarios'] = $comments;
@@ -311,7 +329,7 @@ class Student
             if ($esInicial) {
                 $estadoAcademico = $comentariosRegistrados > 0 ? 'Con valoraciones' : 'Sin registros';
             } elseif ($promedioGeneral !== null) {
-                $estadoAcademico = $promedioGeneral >= 51 ? 'APROBADO' : 'REPROBADO';
+                $estadoAcademico = ($reprobadas === 0 && $promedioGeneral >= 51) ? 'APROBADO' : 'REPROBADO';
             }
 
             $history[] = [
@@ -525,5 +543,365 @@ class Student
             $stmt = $conn->prepare("INSERT INTO estudiante_abandono (id_estudiante, abandono, motivo, observacion) VALUES (?, 1, ?, ?)");
             $stmt->execute([$estudianteId, $data['aba_motivo'] ?: null, $data['aba_observacion'] ?: null]);
         }
+    }
+
+    /**
+     * Imports a batch of normalized student rows for a specific course or across the school.
+     *
+     * @param array<int, array{row_num: int, data: array<string, mixed>}> $rows
+     * @return array{
+     *     total_rows: int,
+     *     created: int,
+     *     updated: int,
+     *     skipped: int,
+     *     errors: array<int, array{fila: int, rude: string, nombre: string, motivo: string}>
+     * }
+     */
+    public static function importBatch(array $rows, int $defaultCourseId, string $mode, string $duplicatePolicy): array
+    {
+        $conn = Database::connection();
+        $gestionId = (int) $conn->query("SELECT id_gestion FROM gestiones WHERE estado = 'activa' ORDER BY anio DESC LIMIT 1")->fetchColumn();
+        if ($gestionId <= 0) {
+            throw new \RuntimeException('No existe una gestión académica activa para matricular estudiantes.');
+        }
+
+        $activeCourses = Course::allActive();
+        $courseById = [];
+        $courseByKey = [];
+        foreach ($activeCourses as $c) {
+            $cid = (int) $c['id_curso'];
+            $courseById[$cid] = $c;
+            $key = self::normalizeCourseKey($c['nivel'] . ' ' . $c['grado'] . ' ' . $c['paralelo']);
+            $courseByKey[$key] = $cid;
+        }
+
+        if ($mode === 'por_curso' && !isset($courseById[$defaultCourseId])) {
+            throw new \RuntimeException('Seleccione un curso activo válido para la importación.');
+        }
+
+        $created = 0;
+        $updated = 0;
+        $skipped = 0;
+        $errors = [];
+
+        $stmtFindByRude = $conn->prepare('SELECT id_estudiante, deleted_at FROM estudiantes WHERE rude = ? LIMIT 1');
+        $stmtInsertEst = $conn->prepare(
+            "INSERT INTO estudiantes
+             (rude, nombres, apellido_paterno, apellido_materno, genero, ci, fecha_nacimiento, pais, provincia_departamento, estado)
+             VALUES (:rude, :nombres, :apellido_paterno, :apellido_materno, :genero, :ci, :fecha_nacimiento, :pais, :provincia_departamento, 'activo')"
+        );
+        $stmtUpdateEst = $conn->prepare(
+            "UPDATE estudiantes
+             SET nombres = :nombres,
+                 apellido_paterno = COALESCE(:apellido_paterno, apellido_paterno),
+                 apellido_materno = COALESCE(:apellido_materno, apellido_materno),
+                 genero = COALESCE(:genero, genero),
+                 ci = COALESCE(:ci, ci),
+                 fecha_nacimiento = COALESCE(:fecha_nacimiento, fecha_nacimiento),
+                 pais = COALESCE(:pais, pais),
+                 provincia_departamento = COALESCE(:provincia_departamento, provincia_departamento),
+                 estado = 'activo',
+                 deleted_at = NULL
+             WHERE id_estudiante = :id_estudiante"
+        );
+
+        foreach ($rows as $entry) {
+            $rowNum = (int) $entry['row_num'];
+            $raw = $entry['data'];
+
+            $rude = mb_substr(trim((string) ($raw['rude'] ?? '')), 0, 30);
+            $nombres = mb_substr(trim((string) ($raw['nombres'] ?? '')), 0, 120);
+            $apPaterno = mb_substr(trim((string) ($raw['apellido_paterno'] ?? '')), 0, 120);
+            $apMaterno = mb_substr(trim((string) ($raw['apellido_materno'] ?? '')), 0, 120);
+
+            if ($apPaterno === '' && !empty($raw['apellidos'])) {
+                $parts = preg_split('/\s+/', trim((string) $raw['apellidos']), 2);
+                $apPaterno = mb_substr((string) ($parts[0] ?? ''), 0, 120);
+                if ($apMaterno === '' && isset($parts[1])) {
+                    $apMaterno = mb_substr(trim((string) $parts[1]), 0, 120);
+                }
+            }
+
+            $displayName = trim($apPaterno . ' ' . $apMaterno . ', ' . $nombres, " ,");
+
+            if ($rude === '') {
+                $errors[] = ['fila' => $rowNum, 'rude' => '', 'nombre' => $displayName, 'motivo' => 'Falta el código RUDE obligatorio.'];
+                continue;
+            }
+            if ($nombres === '') {
+                $errors[] = ['fila' => $rowNum, 'rude' => $rude, 'nombre' => $displayName, 'motivo' => 'Faltan los nombres del estudiante.'];
+                continue;
+            }
+            if ($apPaterno === '' && $apMaterno === '') {
+                $errors[] = ['fila' => $rowNum, 'rude' => $rude, 'nombre' => $displayName, 'motivo' => 'Debe indicar al menos un apellido del estudiante.'];
+                continue;
+            }
+
+            $courseId = $mode === 'por_curso'
+                ? $defaultCourseId
+                : self::resolveImportCourseId($raw, $courseByKey);
+
+            if ($courseId <= 0) {
+                $cursoText = trim((string) ($raw['curso'] ?? ($raw['nivel'] ?? '') . ' ' . ($raw['grado'] ?? '') . ' ' . ($raw['paralelo'] ?? '')));
+                $errors[] = [
+                    'fila' => $rowNum,
+                    'rude' => $rude,
+                    'nombre' => $displayName,
+                    'motivo' => $cursoText !== ''
+                        ? 'Curso no reconocido o inactivo: "' . $cursoText . '".'
+                        : 'Falta especificar el curso (columna curso o nivel/grado/paralelo).',
+                ];
+                continue;
+            }
+
+            $genero = self::normalizeImportGender((string) ($raw['genero'] ?? ''));
+            $fechaNacRaw = trim((string) ($raw['fecha_nacimiento'] ?? ''));
+            $fechaNac = $fechaNacRaw !== '' ? self::normalizeImportDate($fechaNacRaw) : null;
+            if ($fechaNacRaw !== '' && $fechaNac === null) {
+                $errors[] = [
+                    'fila' => $rowNum,
+                    'rude' => $rude,
+                    'nombre' => $displayName,
+                    'motivo' => 'Formato de fecha de nacimiento inválido ("' . $fechaNacRaw . '"). Use DD/MM/AAAA o AAAA-MM-DD.',
+                ];
+                continue;
+            }
+
+            $ci = mb_substr(trim((string) ($raw['ci'] ?? '')), 0, 30);
+            $pais = mb_substr(trim((string) ($raw['pais'] ?? '')), 0, 80);
+            $provDepto = mb_substr(trim((string) ($raw['provincia_departamento'] ?? '')), 0, 120);
+
+            $conn->beginTransaction();
+            try {
+                $stmtFindByRude->execute([$rude]);
+                $existing = $stmtFindByRude->fetch(\PDO::FETCH_ASSOC);
+
+                if ($existing) {
+                    if ($duplicatePolicy !== 'update') {
+                        $conn->rollBack();
+                        $skipped++;
+                        continue;
+                    }
+
+                    $estudianteId = (int) $existing['id_estudiante'];
+                    $stmtUpdateEst->execute([
+                        'nombres' => $nombres,
+                        'apellido_paterno' => $apPaterno !== '' ? $apPaterno : null,
+                        'apellido_materno' => $apMaterno !== '' ? $apMaterno : null,
+                        'genero' => $genero,
+                        'ci' => $ci !== '' ? $ci : null,
+                        'fecha_nacimiento' => $fechaNac,
+                        'pais' => $pais !== '' ? $pais : null,
+                        'provincia_departamento' => $provDepto !== '' ? $provDepto : null,
+                        'id_estudiante' => $estudianteId,
+                    ]);
+                    self::updateMatricula($conn, $estudianteId, $courseId);
+                    self::upsertImportGuardian($conn, $estudianteId, $raw);
+                    $conn->commit();
+                    $updated++;
+                    continue;
+                }
+
+                $stmtInsertEst->execute([
+                    'rude' => $rude,
+                    'nombres' => $nombres,
+                    'apellido_paterno' => $apPaterno !== '' ? $apPaterno : null,
+                    'apellido_materno' => $apMaterno !== '' ? $apMaterno : null,
+                    'genero' => $genero,
+                    'ci' => $ci !== '' ? $ci : null,
+                    'fecha_nacimiento' => $fechaNac,
+                    'pais' => $pais !== '' ? $pais : 'Bolivia',
+                    'provincia_departamento' => $provDepto !== '' ? $provDepto : null,
+                ]);
+                $estudianteId = (int) $conn->lastInsertId();
+
+                self::createMatricula($conn, $estudianteId, $courseId);
+                self::createSecondaryInfo($conn, $estudianteId, [
+                    'dir_departamento' => trim((string) ($raw['dir_departamento'] ?? '')),
+                    'dir_provincia' => trim((string) ($raw['dir_provincia'] ?? '')),
+                    'dir_municipio' => trim((string) ($raw['dir_municipio'] ?? '')),
+                    'dir_localidad' => trim((string) ($raw['dir_localidad'] ?? '')),
+                    'dir_comunidad' => trim((string) ($raw['dir_comunidad'] ?? '')),
+                    'dir_zona' => trim((string) ($raw['dir_zona'] ?? '')),
+                    'dir_numero_vivienda' => trim((string) ($raw['dir_numero_vivienda'] ?? '')),
+                    'dir_telefono' => trim((string) ($raw['dir_telefono'] ?? '')),
+                    'dir_celular' => trim((string) ($raw['dir_celular'] ?? '')),
+                    'sal_tiene_seguro' => 0,
+                    'sal_acceso_posta' => 0,
+                    'sal_acceso_centro_salud' => 0,
+                    'sal_acceso_hospital' => 0,
+                    'sal_observacion' => '',
+                    'idi_idioma' => trim((string) ($raw['idi_idioma'] ?? '')),
+                    'idi_cultura' => trim((string) ($raw['idi_cultura'] ?? '')),
+                    'trans_medio' => '',
+                    'trans_tiempo_llegada' => '',
+                    'serv_agua_caneria' => 0,
+                    'serv_bano' => 0,
+                    'serv_alcantarillado' => 0,
+                    'serv_internet' => 0,
+                    'serv_energia' => 0,
+                    'serv_recojo_basura' => 0,
+                    'serv_tipo_vivienda' => '',
+                    'lab_trabajo' => 0,
+                    'dif_tiene_dificultad' => 0,
+                    'aba_abandono' => 0,
+                ]);
+                self::upsertImportGuardian($conn, $estudianteId, $raw);
+
+                $conn->commit();
+                $created++;
+            } catch (\Throwable $e) {
+                if ($conn->inTransaction()) {
+                    $conn->rollBack();
+                }
+                $errors[] = [
+                    'fila' => $rowNum,
+                    'rude' => $rude,
+                    'nombre' => $displayName,
+                    'motivo' => 'No se pudo guardar: ' . $e->getMessage(),
+                ];
+            }
+        }
+
+        return [
+            'total_rows' => count($rows),
+            'created' => $created,
+            'updated' => $updated,
+            'skipped' => $skipped,
+            'errors' => $errors,
+        ];
+    }
+
+    private static function normalizeCourseKey(string $text): string
+    {
+        $clean = mb_strtolower($text, 'UTF-8');
+        $clean = str_replace(['°', 'º', '.', '-', '_', '/'], ' ', $clean);
+        $clean = preg_replace('/\b([1-6])(?:ro|do|to|mo|vo)\b/u', '$1', $clean) ?? $clean;
+        $clean = preg_replace('/\s+/', ' ', trim($clean)) ?? '';
+        return $clean;
+    }
+
+    /**
+     * @param array<string, int> $courseByKey
+     */
+    private static function resolveImportCourseId(array $raw, array $courseByKey): int
+    {
+        $cursoCol = trim((string) ($raw['curso'] ?? ''));
+        if ($cursoCol !== '') {
+            $key = self::normalizeCourseKey($cursoCol);
+            if (isset($courseByKey[$key])) {
+                return $courseByKey[$key];
+            }
+        }
+
+        $nivel = trim((string) ($raw['nivel'] ?? ''));
+        $grado = trim((string) ($raw['grado'] ?? ''));
+        $paralelo = trim((string) ($raw['paralelo'] ?? ''));
+        if ($nivel !== '' && $grado !== '' && $paralelo !== '') {
+            $key = self::normalizeCourseKey($nivel . ' ' . $grado . ' ' . $paralelo);
+            if (isset($courseByKey[$key])) {
+                return $courseByKey[$key];
+            }
+        }
+
+        return 0;
+    }
+
+    private static function normalizeImportGender(string $value): ?string
+    {
+        $v = mb_strtolower(trim($value), 'UTF-8');
+        if ($v === '') {
+            return null;
+        }
+        if (in_array($v, ['m', 'masc', 'masculino', 'h', 'hombre', 'v', 'varon', 'varón'], true)) {
+            return 'Masculino';
+        }
+        if (in_array($v, ['f', 'fem', 'femenino', 'mujer'], true)) {
+            return 'Femenino';
+        }
+        return null;
+    }
+
+    private static function normalizeImportDate(string $value): ?string
+    {
+        $v = trim($value);
+        if ($v === '' || $v === '0000-00-00') {
+            return null;
+        }
+
+        if (is_numeric($v) && (float) $v > 1000 && (float) $v < 100000) {
+            try {
+                return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float) $v)->format('Y-m-d');
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        foreach (['Y-m-d', 'd/m/Y', 'd-m-Y', 'Y/m/d'] as $fmt) {
+            $dt = \DateTimeImmutable::createFromFormat('!' . $fmt, $v);
+            if ($dt !== false && $dt->format($fmt) === $v) {
+                return $dt->format('Y-m-d');
+            }
+        }
+
+        return null;
+    }
+
+    private static function upsertImportGuardian(\PDO $conn, int $estudianteId, array $raw): void
+    {
+        $respNombres = mb_substr(trim((string) ($raw['resp_nombres'] ?? '')), 0, 120);
+        $respPaterno = mb_substr(trim((string) ($raw['resp_apellido_paterno'] ?? '')), 0, 120);
+        $respMaterno = mb_substr(trim((string) ($raw['resp_apellido_materno'] ?? '')), 0, 120);
+        $respCi = mb_substr(trim((string) ($raw['resp_ci'] ?? '')), 0, 30);
+        $respCelular = mb_substr(trim((string) ($raw['resp_celular'] ?? '')), 0, 30);
+        $respDireccion = mb_substr(trim((string) ($raw['resp_direccion'] ?? '')), 0, 255);
+
+        if ($respNombres === '' && $respPaterno === '' && $respCi === '') {
+            return;
+        }
+
+        $rawPar = mb_strtolower(trim((string) ($raw['resp_parentesco'] ?? '')), 'UTF-8');
+        $parentesco = match ($rawPar) {
+            'padre', 'papa', 'papá' => 'Padre',
+            'madre', 'mama', 'mamá' => 'Madre',
+            'otro' => 'Otro',
+            default => 'Tutor',
+        };
+
+        $responsableId = 0;
+        if ($respCi !== '') {
+            $stmtFind = $conn->prepare('SELECT id_responsable FROM responsables WHERE ci = ? LIMIT 1');
+            $stmtFind->execute([$respCi]);
+            $responsableId = (int) $stmtFind->fetchColumn();
+        }
+
+        if ($responsableId <= 0) {
+            if ($respNombres === '') {
+                return;
+            }
+            $stmtIns = $conn->prepare(
+                "INSERT INTO responsables
+                 (nombres, apellido_paterno, apellido_materno, ci, parentesco_general, celular, direccion)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)"
+            );
+            $stmtIns->execute([
+                $respNombres,
+                $respPaterno !== '' ? $respPaterno : null,
+                $respMaterno !== '' ? $respMaterno : null,
+                $respCi !== '' ? $respCi : null,
+                $parentesco,
+                $respCelular !== '' ? $respCelular : null,
+                $respDireccion !== '' ? $respDireccion : null,
+            ]);
+            $responsableId = (int) $conn->lastInsertId();
+        }
+
+        $stmtLink = $conn->prepare(
+            "INSERT INTO estudiante_responsable
+             (id_estudiante, id_responsable, parentesco, es_principal, vive_con_estudiante, autorizado_recoger)
+             VALUES (?, ?, ?, 1, 1, 1)
+             ON DUPLICATE KEY UPDATE parentesco = VALUES(parentesco), es_principal = 1"
+        );
+        $stmtLink->execute([$estudianteId, $responsableId, $parentesco]);
     }
 }

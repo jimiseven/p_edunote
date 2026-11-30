@@ -1,12 +1,28 @@
-<div class="page-header">
+<div class="page-header flex-wrap gap-2">
     <div>
         <h1 class="main-title mb-1">Listado de Estudiantes</h1>
         <p class="page-subtitle">Gestión integral de estudiantes, responsables y matrículas activas.</p>
     </div>
-    <a href="<?= e(base_url('/estudiantes/create')) ?>" class="btn-primary-gradient">
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-        <span>Nuevo Estudiante</span>
-    </a>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="<?= e(base_url('/estudiantes/importar')) ?>"
+           class="btn btn-outline-success px-3 py-2 rounded-3 d-inline-flex align-items-center gap-2 shadow-sm"
+           data-shortcut-import="Alt+I"
+           data-bs-toggle="tooltip"
+           data-bs-trigger="hover"
+           title="Importar estudiantes desde Excel o CSV (Atajo: Alt+I)">
+            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+            <span>Importar Excel / CSV</span>
+        </a>
+        <a href="<?= e(base_url('/estudiantes/create')) ?>"
+           class="btn-primary-gradient"
+           data-shortcut-new="Alt+N"
+           data-bs-toggle="tooltip"
+           data-bs-trigger="hover"
+           title="Registrar nuevo estudiante (Atajo: Alt+N)">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            <span>Nuevo Estudiante</span>
+        </a>
+    </div>
 </div>
 
 <?php if (!empty($success)): ?>
@@ -33,16 +49,39 @@
                     <span class="input-group-text bg-transparent border-end-0 text-muted">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                     </span>
-                    <input type="text" name="search" class="form-control border-start-0 ps-0" placeholder="Buscar por CI, RUDE, estudiante o responsable..." value="<?= e($search) ?>">
+                    <input type="text"
+                           name="search"
+                           class="form-control border-start-0 border-end-0 ps-0"
+                           data-shortcut-search="/ o Alt+B"
+                           data-bs-toggle="tooltip"
+                           data-bs-trigger="hover"
+                           title="Buscar por nombre y apellidos combinados, CI, RUDE, curso o tutor (Atajo: / o Alt+B)"
+                           placeholder="Buscar por nombre y apellidos (ej: martinez lopez), CI, RUDE, curso o tutor..."
+                           value="<?= e($search) ?>">
+                    <span class="input-group-text bg-transparent border-start-0 text-muted py-0"
+                          data-bs-toggle="tooltip"
+                          data-bs-trigger="hover"
+                          title="Presiona / o Alt+B para enfocar la búsqueda">
+                        <kbd class="bg-light text-secondary border px-2 py-1 small">/</kbd>
+                    </span>
                 </div>
             </div>
             <div class="col-md-4 col-lg-3 d-flex gap-2">
-                <button type="submit" class="btn-search-primary flex-grow-1">
+                <button type="submit"
+                        class="btn-search-primary flex-grow-1"
+                        data-bs-toggle="tooltip"
+                        data-bs-trigger="hover"
+                        title="Ejecutar búsqueda (Atajo: Enter)">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                     <span>Buscar</span>
                 </button>
                 <?php if (!empty($search)): ?>
-                    <a href="<?= e(base_url('/estudiantes')) ?>" class="btn-search-reset" title="Limpiar búsqueda">
+                    <a href="<?= e(base_url('/estudiantes')) ?>"
+                       class="btn-search-reset"
+                       data-shortcut-clear="Alt+L / Esc"
+                       data-bs-toggle="tooltip"
+                       data-bs-trigger="hover"
+                       title="Limpiar búsqueda (Atajo: Alt+L o Esc)">
                         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                         <span>Limpiar</span>
                     </a>

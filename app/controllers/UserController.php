@@ -32,6 +32,7 @@ class UserController extends Controller
         $this->view('users/create', [
             'title' => 'Nuevo Usuario',
             'roles' => Role::allActive(),
+            'roleAccessMap' => Role::accessCatalog(),
             'error' => flash('error'),
         ]);
     }
@@ -73,6 +74,7 @@ class UserController extends Controller
             'title' => 'Editar Usuario',
             'user' => $user,
             'roles' => Role::allActive(),
+            'roleAccessMap' => Role::accessCatalog(),
             'error' => flash('error'),
         ]);
     }

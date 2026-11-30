@@ -105,19 +105,30 @@ class TeacherAssignment
             'INSERT INTO docente_asignaciones (id_personal, id_curso_materia, id_gestion, estado, estado_carga)
              VALUES (:id_personal, :id_curso_materia, :id_gestion, :estado, :estado_carga)'
         );
-        $stmt->execute($data);
+        $stmt->execute([
+            'id_personal' => $data['id_personal'],
+            'id_curso_materia' => $data['id_curso_materia'],
+            'id_gestion' => $data['id_gestion'],
+            'estado' => $data['estado'] ?? 'activo',
+            'estado_carga' => $data['estado_carga'] ?? 'FALTA',
+        ]);
     }
 
     public static function update(int $id, array $data): void
     {
-        $data['id_asignacion'] = $id;
         $stmt = Database::connection()->prepare(
             'UPDATE docente_asignaciones
              SET id_personal = :id_personal, id_curso_materia = :id_curso_materia,
-                 id_gestion = :id_gestion, estado = :estado, estado_carga = :estado_carga
+                 id_gestion = :id_gestion, estado = :estado
              WHERE id_asignacion = :id_asignacion'
         );
-        $stmt->execute($data);
+        $stmt->execute([
+            'id_personal' => $data['id_personal'],
+            'id_curso_materia' => $data['id_curso_materia'],
+            'id_gestion' => $data['id_gestion'],
+            'estado' => $data['estado'],
+            'id_asignacion' => $id,
+        ]);
     }
 
     public static function changeStatus(int $id, string $status): void
